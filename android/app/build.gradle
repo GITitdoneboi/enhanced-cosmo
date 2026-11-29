@@ -19,8 +19,8 @@ android {
         applicationId = episode4Preview ? 'com.digows.cosmoenhanced.episode4test' : 'com.digows.cosmoenhanced'
         minSdk = 21
         targetSdk = 35
-        versionCode = 429
-        versionName = '0.5.2'
+        versionCode = 433
+        versionName = '0.5.3'
         manifestPlaceholders = [cosmoScreenOrientation: 'sensorLandscape',
             cosmoAppLabel: episode4Preview ? 'Cosmo Episode 4 Test' : 'Cosmo Enhanced']
 
