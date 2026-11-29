@@ -158,8 +158,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           publish_options=()
-          if [[ "$RELEASE_VERSION" == v0.5.0 ]]; then
-            # Keep the release in draft until the locally signed Android APK is attached.
+          if [[ "$RELEASE_VERSION" == v0.5.0 || "$RELEASE_VERSION" == v0.5.3 ]]; then
+            # Keep the release in draft until locally built handheld packages are attached.
             publish_options+=(--draft)
           fi
           gh release create "$RELEASE_VERSION" \

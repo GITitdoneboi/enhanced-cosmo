@@ -541,6 +541,7 @@ if(COSMO_BUILD_GAME)
         set(COSMO_VITA_SUPPORTED_MODS
             crt-scanlines
             crt-shader
+            level-results
             mp3-music
             smooth-gameplay
             soft-sound-effects

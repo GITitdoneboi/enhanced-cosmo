@@ -1,16 +1,22 @@
-## What's new in 0.5.0
+## What's new in 0.5.3
 
-- Android touch controls are now built into the gameplay HUD and episode launcher. They're enabled by default and can be toggled in the launcher settings.
-- Touch menus show Select and Back prompts, and you can enter high-score names with the device keyboard.
-- Experimental PlayStation Vita homebrew port, including MP3 music replacements and bundled mods.
+- One shared gameplay source for Windows, macOS, Android, Vita and PSP.
+- Hidden level selector in the in-game menu (hold L1, L2, R1 and R2 on a compatible controller). On Vita, hold L, R, Square and Triangle.
+- Left shoulder no longer acts as Back/Escape.
+- Widescreen game transitions retain the correct aspect ratio during fades, level changes, death and quitting.
+- Updated save slots and automatic progress, restored main-menu spacing, and simplified menu prompts.
+- Optional collectible, container and enemy completion results.
+- Android-specific touch/gamepad controls, an in-game rumble toggle and no keyboard mapping menu.
+- Episode 4 is experimental and excluded from the standard release.
 
 ## Downloads
 
-- **Windows x64** · Unpack the ZIP and launch `cosmo.exe`.
-- **Android ARM64 and x86-64** · Install `cosmo-v0.5.0-android.apk`.
-- **PlayStation Vita / Vita3K** · Install `cosmo-v0.5.0-vita.vpk`.
+- Windows and macOS: desktop launcher packages.
+- Android: ARM64/x86-64 APK, signed with the same key and package identity as the previous Android release.
+- Vita: experimental Episode 1 homebrew VPK.
+- PSP: experimental Episode 1 homebrew package. Extract into PSP/GAME.
 
-The Windows, Android, and Vita downloads bundle shareware Episode 1. The Windows launcher can also play Episodes 2 and 3 using your own game files. Vita support is experimental; see the [Vita guide](https://github.com/GITitdoneboi/enhanced-cosmo/blob/main/vita/README.md) for build and compatibility details.
+The packages contain only the freely distributable shareware Episode 1 data where bundled. Episodes 2 and 3 require the corresponding game files. Vita and PSP builds are experimental.
 
 ## Credits
 
