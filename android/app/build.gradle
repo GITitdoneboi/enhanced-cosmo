@@ -3,6 +3,11 @@ plugins {
 }
 
 def cosmoRoot = projectDir.parentFile.parentFile
+def episode4Preview = project.hasProperty('cosmoEpisode4Preview')
+// Preserve normal artifact paths and keep the experimental APK independent.
+if (episode4Preview) {
+    layout.buildDirectory.set(layout.projectDirectory.dir('build-episode4-preview'))
+}
 def generatedCosmoAssets = layout.buildDirectory.dir('generated/cosmoAssets')
 
 android {
@@ -11,24 +16,32 @@ android {
     ndkVersion = '30.0.16248370'
 
     defaultConfig {
-        applicationId = 'com.digows.cosmoenhanced'
+        applicationId = episode4Preview ? 'com.digows.cosmoenhanced.episode4test' : 'com.digows.cosmoenhanced'
         minSdk = 21
         targetSdk = 35
         versionCode = 429
         versionName = '0.5.2'
-        manifestPlaceholders = [cosmoScreenOrientation: 'sensorLandscape']
+        manifestPlaceholders = [cosmoScreenOrientation: 'sensorLandscape',
+            cosmoAppLabel: episode4Preview ? 'Cosmo Episode 4 Test' : 'Cosmo Enhanced']
 
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_PLATFORM=android-21',
                     '-DANDROID_STL=c++_static',
                     '-DCOSMO_ANDROID_APP=ON',
+                    "-DCOSMO_ENABLE_EPISODE4_PREVIEW=${episode4Preview ? 'ON' : 'OFF'}",
                     "-DCOSMO_DEV_LEVEL_SHORTCUTS=${project.hasProperty('cosmoDevLevels') ? 'ON' : 'OFF'}",
                     '-DCOSMO_TOUCH_PREVIEW=ON',
                     '-DCOSMO_FETCH_SDL=ON',
                     '-DCOSMO_BUILD_TESTS=OFF'
                 abiFilters 'arm64-v8a', 'x86_64'
                 targets 'main', 'cosmo2', 'cosmo3'
+                if (episode4Preview) {
+                    targets 'cosmo4'
+                }
+                if (project.hasProperty('cosmoSdlSource')) {
+                    arguments "-DFETCHCONTENT_SOURCE_DIR_SDL3=${file(project.property('cosmoSdlSource')).absolutePath.replace('\\', '/')}"
+                }
             }
         }
     }
@@ -47,6 +60,9 @@ android {
         cmake {
             path = file('../../CMakeLists.txt')
             version = '3.31.6'
+            if (episode4Preview) {
+                buildStagingDirectory file('.cxx-episode4-preview')
+            }
         }
     }
 

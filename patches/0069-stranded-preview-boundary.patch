@@ -1,0 +1,129 @@
+--- a/game1.c
++++ b/game1.c
+@@ -10225,6 +10225,9 @@
+             return RESTORE_GAME_NOT_FOUND;
+         } else {
+             secretLevelPractice = false;
++#ifdef COSMO_EPISODE4_PREVIEW
++            levelNum = 0; /* old experimental fourth-episode saves are incompatible */
++#endif
+             return RESTORE_GAME_SUCCESS;
+         }
+     } else {
+@@ -10293,7 +10296,9 @@
+ }
+ 
+ /* Keep the human-facing order shared with the original debug warp. */
+-#ifdef HAS_MAP_11
++#ifdef COSMO_EPISODE4_PREVIEW
++static const word warpLevels[] = {0};
++#elif defined(HAS_MAP_11)
+ static const word warpLevels[] = {0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 20, 2, 3};
+ #else
+ static const word warpLevels[] = {0, 1, 4, 5, 8, 9, 12, 13, 16, 17, 2, 3};
+@@ -10312,7 +10317,12 @@
+ /* Keep every row of the dialog inside the playfield. The widescreen
+    compositor extends the status bar horizontally below tile row 18. */
+ enum {
+-    SECRET_REGULAR_COUNT = WARP_LEVEL_COUNT - 2,
++    SECRET_REGULAR_COUNT = WARP_LEVEL_COUNT -
++#ifdef COSMO_EPISODE4_PREVIEW
++        0,
++#else
++        2,
++#endif
+     SECRET_REGULAR_ROWS = (SECRET_REGULAR_COUNT + 1) / 2,
+     SECRET_GRID_ROWS = SECRET_REGULAR_ROWS + 1
+ };
+@@ -10359,6 +10369,10 @@
+ /* Controller-friendly, episode-local two-column level chooser. */
+ static bbool ShowSecretLevelSelector(void)
+ {
++#ifdef COSMO_EPISODE4_PREVIEW
++    /* Just one map exists. Never offer an unbuilt bonus or level. */
++    return false;
++#endif
+     int selection = 0;
+     int i;
+     word x;
+@@ -10508,8 +10522,12 @@
+         }
+ 
+         if (idlecount == 1200) {
++#ifdef COSMO_EPISODE4_PREVIEW
++            goto title; /* no recording for this original map yet */
++#else
+             InitializeEpisode();
+             return DEMO_STATE_PLAY;
++#endif
+         }
+     }
+ 
+@@ -10580,8 +10598,12 @@
+             }
+             break;
+         case SCANCODE_D:
++#ifndef COSMO_EPISODE4_PREVIEW
+             InitializeEpisode();
+             return DEMO_STATE_PLAY;
++#else
++            break;
++#endif
+         case SCANCODE_T:
+             goto title;
+         case SCANCODE_Q:
+@@ -11236,6 +11258,9 @@
+             ShowItemResults();
+             ShowEnemyResults();
+ #endif
++#ifdef COSMO_EPISODE4_PREVIEW
++            break; /* End the playable slice before any missing map is loaded. */
++#endif
+             NextLevel();
+             InitializeLevel(levelNum);
+             PlatformSetMotionInterpolationPaused(0);
+@@ -11750,6 +11775,9 @@
+         secretLevelPractice = false;
+         demoState = TitleLoop();
+ 
++#ifdef COSMO_EPISODE4_PREVIEW
++        levelNum = 0;
++#endif
+         InitializeLevel(levelNum);
+         LoadMaskedTileData("MASKTILE.MNI");
+ 
+--- a/game2.c
++++ b/game2.c
+@@ -1796,6 +1796,18 @@
+ void ShowStory(void)
+ {
+     word x;
++#ifdef COSMO_EPISODE4_PREVIEW
++    FadeOut();
++    ClearScreen();
++    x = UnfoldTextFrame(5, 13, 34, "STRANDED ON EARTH", "Press ANY key.");
++    DrawTextLine(x + 1, 8, "A strange signal led the ship");
++    DrawTextLine(x + 1, 10, "to the Egyptian desert.");
++    DrawTextLine(x + 1, 12, "Follow the scattered wreckage");
++    DrawTextLine(x + 1, 14, "to find a way off Earth!");
++    FadeIn();
++    WaitSpinner(x + 29, 17);
++    return;
++#endif
+ 
+     FadeOut();
+     ClearScreen();
+@@ -3189,6 +3201,13 @@
+ void ShowEnding(void)
+ {
+     word x;
++#ifdef COSMO_EPISODE4_PREVIEW
++    SelectDrawPage(0);
++    SelectActivePage(0);
++    DrawFullscreenImage(IMAGE_END);
++    WaitSpinner(39, 24);
++    return;
++#endif
+ 
+ #if EPISODE == 1
+     SelectDrawPage(0);

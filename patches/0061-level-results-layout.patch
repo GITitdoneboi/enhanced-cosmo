@@ -1,0 +1,126 @@
+--- a/game1.c
++++ b/game1.c
+@@ -6016,38 +6016,51 @@
+         unsigned first = page * perPage;
+         bbool more = first + perPage < entries;
+         byte key;
+-        UnfoldTextFrame(1, 23, 38, "Level Items",
+-                      more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
+-                           : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue"));
++        char *prompt = more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
++                            : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue");
++        word spinnerX = 21 + (strlen(prompt) + 1) / 2;
++        UnfoldTextFrame(1, 23, 38, saved || entries - first <= 9 ? "Level Items" : "Level Items - Save failed", prompt);
+         snprintf(line, sizeof line, "Items %u of %u", found, total);
+-        DrawResultText(3, 3, line, total && found == total);
++        DrawResultText(3, 4, line, total && found == total);
+         snprintf(line, sizeof line, "Best %u of %u", best, total);
+-        DrawResultText(22, 3, line, total && best == total);
++        DrawResultText(22, 4, line, total && best == total);
+         snprintf(line, sizeof line, "Boxes %u of %u", boxesBroken, boxesTotal);
+-        DrawResultText(3, 4, line, boxesTotal && boxesBroken == boxesTotal);
++        DrawResultText(3, 5, line, boxesTotal && boxesBroken == boxesTotal);
+         snprintf(line, sizeof line, "Barrels %u of %u", barrelsDestroyed, barrelsTotal);
+-        DrawResultText(21, 4, line, barrelsTotal && barrelsDestroyed == barrelsTotal);
++        DrawResultText(21, 5, line, barrelsTotal && barrelsDestroyed == barrelsTotal);
+         for (count = first; count < entries && count < first + perPage; ++count) {
+             unsigned item = listed[count], slot = count - first;
+             word sprite = itemTypes[item].sprite;
+             word dimensions = actorInfoData[sprite];
+             word tileWidth = actorInfoData[dimensions + 1], tileHeight = actorInfoData[dimensions];
+             word x = 3 + (slot % 3) * 12;
+-            word rowTop = 5 + (slot / 3) * 4;
++            word rowTop = 6 + (slot / 3) * 4;
+             DrawSprite(sprite, 0, x, rowTop + (tileHeight + 2) / 2, DRAW_MODE_ABSOLUTE);
+             /* Centre the full sprite in a four-tile row, including hanging stems. */
+-            snprintf(line, sizeof line, "%u/%u", itemFound[item], itemTotal[item]);
+-            DrawResultText(x + (tileWidth < 4 ? 4 : tileWidth + 1), rowTop + 1, line, itemFound[item] == itemTotal[item]);
+-        }
+-        if (!saved) DrawTextLine(3, 21, "Could not save best");
+-        else if (total && found == total) DrawResultText(3, 21, "Collection complete!", true);
++            {
++                word countX = x + (tileWidth < 4 ? 4 : tileWidth + 1);
++                unsigned remaining = (x + 12 < 38 ? x + 12 : 38) - countX;
++                /* Allow a space either side of the slash, shrinking only for long counts. */
++                snprintf(line, sizeof line, "%u / %u", itemFound[item], itemTotal[item]);
++                if (strlen(line) > remaining)
++                    snprintf(line, sizeof line, "%u/ %u", itemFound[item], itemTotal[item]);
++                if (strlen(line) > remaining)
++                    snprintf(line, sizeof line, "%u/%u", itemFound[item], itemTotal[item]);
++                DrawResultText(countX, rowTop + 1, line, itemFound[item] == itemTotal[item]);
++            }
++        }
++        /* Row 21 may contain the bottom of a sprite when all four rows are used. */
++        if (entries - first <= 9) {
++            if (!saved) DrawTextLine(3, 21, "Could not save best");
++            else if (total && found == total) DrawResultText(3, 21, "Collection complete!", true);
++        }
+         if (entries > perPage) {
+-            snprintf(line, sizeof line, "%u of %u", page + 1, (entries + perPage - 1) / perPage);
+-            DrawTextLine(29, 21, line);
++            snprintf(line, sizeof line, "%u/%u", page + 1, (entries + perPage - 1) / perPage);
++            DrawResultText(3, 22, line, false);
+         }
+         if (page == 0) FadeIn();
+         do {
+-            key = WaitSpinner(36, 21);
++            key = WaitSpinner(spinnerX, 22);
+         } while (key != SCANCODE_ESC && key != SCANCODE_ENTER && key != SCANCODE_SPACE);
+         if (key == SCANCODE_ESC || !more) break;
+         ++page;
+@@ -6090,20 +6103,21 @@
+         unsigned first = page * perPage;
+         bbool more = first + perPage < entries;
+         byte key;
+-        UnfoldTextFrame(1, 23, 38, "Enemies Defeated",
+-                      more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
+-                           : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue"));
++        char *prompt = more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
++                            : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue");
++        word spinnerX = 21 + (strlen(prompt) + 1) / 2;
++        UnfoldTextFrame(1, 23, 38, "Enemies Defeated", prompt);
+         if (total) {
+             snprintf(line, sizeof line, "Defeated %u of %u", found, total);
+-            DrawResultText(3, 3, line, found == total);
++            DrawResultText(3, 4, line, found == total);
+             snprintf(line, sizeof line, "Best %u of %u", best, total);
+-            DrawResultText(22, 3, line, best == total);
++            DrawResultText(22, 4, line, best == total);
+         } else {
+-            DrawTextLine(3, 3, "No enemies this level");
++            DrawTextLine(3, 4, "No enemies this level");
+         }
+         if (plantsTotal) {
+             snprintf(line, sizeof line, "Eye plants destroyed %u of %u", plantsDestroyed, plantsTotal);
+-            DrawResultText(3, 4, line, plantsDestroyed == plantsTotal);
++            DrawResultText(3, 5, line, plantsDestroyed == plantsTotal);
+         }
+         for (i = first; i < entries && i < first + perPage; ++i) {
+             unsigned item = listed[i], slot = i - first;
+@@ -6111,8 +6125,8 @@
+             word dimensions = actorInfoData[sprite];
+             word tileWidth = actorInfoData[dimensions + 1], tileHeight = actorInfoData[dimensions];
+             word x = 3 + (slot % 2) * 18;
+-            word rowTop = 5 + (slot / 2) * 5;
+-            snprintf(line, sizeof line, "%u of %u", enemyDefeated[item], enemyTotal[item]);
++            word rowTop = 6 + (slot / 2) * 5;
++            snprintf(line, sizeof line, "%u / %u", enemyDefeated[item], enemyTotal[item]);
+             if (tileWidth <= 7 && tileHeight <= 5 && tileHeight > 0) {
+                 DrawSprite(sprite, 0, x, rowTop + (tileHeight + 3) / 2, DRAW_MODE_ABSOLUTE);
+                 DrawResultText(x + 8, rowTop + 2, line, enemyDefeated[item] == enemyTotal[item]);
+@@ -6125,12 +6139,12 @@
+         if (!saved) DrawTextLine(3, 21, "Could not save best");
+         else if (total && found == total) DrawResultText(3, 21, "All enemies defeated!", true);
+         if (entries > perPage) {
+-            snprintf(line, sizeof line, "%u of %u", page + 1, (entries + perPage - 1) / perPage);
+-            DrawTextLine(29, 21, line);
++            snprintf(line, sizeof line, "%u/%u", page + 1, (entries + perPage - 1) / perPage);
++            DrawResultText(3, 22, line, false);
+         }
+         if (page == 0) FadeIn();
+         do {
+-            key = WaitSpinner(36, 21);
++            key = WaitSpinner(spinnerX, 22);
+         } while (key != SCANCODE_ESC && key != SCANCODE_ENTER && key != SCANCODE_SPACE);
+         if (key == SCANCODE_ESC || !more) break;
+         ++page;

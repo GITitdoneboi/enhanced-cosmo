@@ -3,6 +3,9 @@ compile_commands.json
 /android/.gradle/
 /android/local.properties
 /android/app/.cxx/
+/android/.gradle-episode4-preview/
+/android/app/.cxx-episode4-preview/
+/android/app/build-episode4-preview/
 
 # Game data is Apogee Software's property. Never commit it.
 gamedata/*

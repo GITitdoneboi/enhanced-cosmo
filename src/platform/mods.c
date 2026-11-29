@@ -44,6 +44,7 @@ static const struct {
     {"widescreen", MOD_WIDESCREEN},
     {"motionInterpolation", MOD_MOTION_INTERPOLATION},
     {"smoothGameplay", MOD_SMOOTH_GAMEPLAY},
+    {"levelResults", MOD_LEVEL_RESULTS},
 };
 
 static const char *const sound_asset_names[COSMO_SOUND_ASSET_COUNT] = {

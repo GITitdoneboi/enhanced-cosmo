@@ -46,3 +46,13 @@ It supports `arm64-v8a` and `x86_64`.
 This is a development build signed with the standard debug key. Android app
 signing and store release configuration are separate follow-up work.
 Touch controls are enabled by default on Android and can be changed in the launcher settings.
+
+## Separate Episode 4 preview
+
+Normal APKs include episodes 1?3 only. To opt in to the separate experimental app (with independent app storage), use the following command from this directory:
+
+```powershell
+.\gradlew.bat --project-cache-dir .gradle-episode4-preview assembleDebug -PcosmoEpisode4Preview
+```
+
+Keep the preview project cache separate from the normal Gradle cache so the two builds do not invalidate each other?s outputs. The preview APK is written to `app/build-episode4-preview/outputs/apk/debug/app-debug.apk`.

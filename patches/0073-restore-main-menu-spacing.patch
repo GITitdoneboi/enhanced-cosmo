@@ -1,0 +1,62 @@
+diff --git a/game2.c b/game2.c
+--- a/game2.c
++++ b/game2.c
+@@ -3844,6 +3844,20 @@
+ /*
+ Draw the main menu frame and text options, but don't wait or process any input.
+ */
++/* Keep the original group spacing, with a blank row before Quit. */
++#ifdef FOREIGN_ORDERS
++# define MAIN_MENU_COUNT 14
++# define MAIN_MENU_HEIGHT 21
++#else
++# define MAIN_MENU_COUNT 13
++# define MAIN_MENU_HEIGHT 20
++#endif
++
++static word MainMenuRow(byte option)
++{
++    return 5 + option + (option >= 3) + (option == MAIN_MENU_COUNT - 1);
++}
++
+ void DrawMainMenu(byte selected_option, bbool continue_available)
+ {
+     static char *options[] = {
+@@ -3854,28 +3868,25 @@
+ #endif
+         " Apogee's BBS", " Demo", " Credits", " Title Screen", " Quit Game"
+     };
+-    word x = UnfoldTextFrame(2, 20, 20, "MAIN MENU", "");
++    word x = UnfoldTextFrame(2, MAIN_MENU_HEIGHT, 20, "MAIN MENU", "");
+     byte i;
+     for (i = 0; i < sizeof options / sizeof options[0]; ++i)
+-        DrawTextLine(x, 4 + i, i == 0 && !continue_available ? " Continue (Empty)" : options[i]);
++        DrawTextLine(x, MainMenuRow(i), i == 0 && !continue_available ? " Continue (Empty)" : options[i]);
+     if (selected_option < sizeof options / sizeof options[0])
+-        DrawTextLine(x, 4 + selected_option, ">");
++        DrawTextLine(x, MainMenuRow(selected_option), ">");
+ }
+ 
+ /* Move the marker without unfolding and redrawing the whole menu. */
+ void MoveMainMenuCursor(byte previous_option, byte selected_option)
+ {
+-#ifdef FOREIGN_ORDERS
+-    const byte count = 14;
+-#else
+-    const byte count = 13;
+-#endif
+     word x = 11;
+-    if (previous_option >= count || selected_option >= count) return;
++    if (previous_option >= MAIN_MENU_COUNT || selected_option >= MAIN_MENU_COUNT) return;
+     EGA_MODE_LATCHED_WRITE();
+-    DRAW_SOLID_TILE_XY(TILE_DARK_GRAY, x, 4 + previous_option);
+-    DrawTextLine(x, 4 + selected_option, ">");
+-}
++    DRAW_SOLID_TILE_XY(TILE_DARK_GRAY, x, MainMenuRow(previous_option));
++    DrawTextLine(x, MainMenuRow(selected_option), ">");
++}
++#undef MAIN_MENU_COUNT
++#undef MAIN_MENU_HEIGHT
+ 
+ /*
+ Present a text frame containing the "you need to collect bombs" hint.

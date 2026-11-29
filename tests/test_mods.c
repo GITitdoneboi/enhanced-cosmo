@@ -81,7 +81,7 @@ int main(void)
     CHECK(mods_count()==0);
 
     create_mod(root,"alpha","{\"id\":\"alpha\",\"name\":\"Alpha\",\"version\":\"1.0\",\"author\":\"A\",\"description\":\"First\",\"enabled\":true}");
-    create_mod(root,"beta","{\"id\":\"beta\",\"name\":\"Beta\",\"version\":\"2.0\"}");
+    create_mod(root,"beta","{\"id\":\"beta\",\"name\":\"Beta\",\"version\":\"2.0\",\"enabled\":true,\"levelResults\":true}");
     create_mod(root,"broken","{ definitely not json");
     create_mod(root,"duplicate","{\"id\":\"alpha\",\"name\":\"Duplicate\",\"version\":\"9\"}");
     create_mod(root,"missing","{\"id\":\"missing\",\"name\":\"Missing version\"}");
@@ -104,11 +104,22 @@ int main(void)
     }
 
     /* Stable folder order makes alpha the first provider and duplicate wins
-     * are rejected. Preferences start disabled until explicitly enabled. */
+     * are rejected. Level Results defaults on until explicitly disabled. */
     CHECK(mods_init(root,settings));
     CHECK(mods_count()==3);
-    CHECK(mods_get(0)->enabled && !mods_get(1)->enabled);
+    CHECK(mods_get(0)->enabled && mods_get(1)->enabled);
     CHECK(mods_get(2)->crt_shader && mods_crt_shader_enabled());
+    CHECK(mods_feature_enabled(MOD_LEVEL_RESULTS));
+    CHECK(mods_set_enabled(1,false));
+    CHECK(mods_init(root,settings));
+    CHECK(!mods_feature_enabled(MOD_LEVEL_RESULTS));
+    CHECK(mods_set_enabled(1,true));
+    CHECK(mods_feature_enabled(MOD_LEVEL_RESULTS));
+    CHECK(mods_init(root,settings));
+    CHECK(mods_feature_enabled(MOD_LEVEL_RESULTS));
+    CHECK(mods_set_enabled(1,false));
+    CHECK(mods_init(root,settings));
+    CHECK(!mods_feature_enabled(MOD_LEVEL_RESULTS));
     /* The first config file is created automatically. */
     SDL_snprintf(path,sizeof path,"%s/Settings/mods.json",settings);
     CHECK(SDL_GetPathInfo(path,NULL));

@@ -1,0 +1,610 @@
+diff --git a/game1.c b/game1.c
+--- a/game1.c
++++ b/game1.c
+@@ -21,6 +21,7 @@
+  *****************************************************************************/
+ 
+ #include "glue.h"
++#include "cosmo/save_slots.h"
+ 
+ /*
+ Overarching game control variables.
+@@ -10093,206 +10094,217 @@
+     return joinPathBuffer;
+ }
+ 
+-/*
+-Load game state from a save file. The slot number is a single character, '1'
+-through '9', or the letter 'T' for the temporary save file. Returns true if the
+-load was successful, or false if the specified save file didn't exist. Also
+-capable of exiting the game if a manipulated save file is loaded.
+-*/
++/* The autosave has its own slot; legacy manual and temporary saves retain their
++   original names and binary format. Read and validate without touching live state. */
++static int ReadGameSlot(char slot, CosmoSaveInfo *info)
++{
++    int status = cosmo_save_read(writePath, FILENAME_BASE, slot, info);
++    if (status == COSMO_SAVE_VALID) {
++#ifdef COSMO_EPISODE4_PREVIEW
++        if (info->state.level != 0)
++#elif defined(HAS_MAP_11)
++        if (info->state.level > 20)
++#else
++        if (info->state.level > 19)
++#endif
++            return info->status = COSMO_SAVE_INVALID;
++    }
++    return status;
++}
++
++static char FindContinueSlot(void)
++{
++    CosmoSaveInfo info;
++    if (ReadGameSlot('A', &info) == COSMO_SAVE_VALID) return 'A';
++    /* On the first launch after an update, old manual saves are still usable. */
++    char best = 0;
++    int64_t newest = 0;
++    for (char slot = '1'; slot <= '9'; ++slot) {
++        if (ReadGameSlot(slot, &info) == COSMO_SAVE_VALID &&
++            (!best || info.modified_time > newest)) {
++            newest = info.modified_time;
++            best = slot;
++        }
++    }
++    return best;
++}
++
+ bbool LoadGameState(char slot_char)
+ {
+-    static char filename[] = FILENAME_BASE ".SV ";
+-    FILE *fp;
+-    int checksum;
+-
+-    *(filename + SAVE_SLOT_INDEX) = slot_char;
+-
+-    fp = fopen(JoinPath(writePath, filename), "rb");
+-    if (fp == NULL) return false;
+-
+-    playerHealth = getw(fp);
+-    fread(&gameScore, 4, 1, fp);
+-    gameStars = getw(fp);
+-    levelNum = getw(fp);
+-    playerBombs = getw(fp);
+-    playerHealthCells = getw(fp);
+-    usedCheatCode = getw(fp);
+-    sawBombHint = getw(fp);
+-    pounceHintState = getw(fp);
+-    sawHealthHint = getw(fp);
+-
+-    checksum = playerHealth + (word)gameStars + levelNum + playerBombs + playerHealthCells;
+-
+-    if (getw(fp) != checksum) {
+-        ShowAlteredFileError();
+-        ExitClean();
+-    }
+-
+-    fclose(fp);
+-
++    CosmoSaveInfo info;
++    if (ReadGameSlot(slot_char, &info) != COSMO_SAVE_VALID) return false;
++    const CosmoSaveState *s = &info.state;
++    playerHealth = s->health;
++    gameScore = s->score;
++    gameStars = s->stars;
++    levelNum = s->level;
++    playerBombs = s->bombs;
++    playerHealthCells = s->health_cells;
++    usedCheatCode = s->used_cheat;
++    sawBombHint = s->bomb_hint;
++    pounceHintState = s->pounce_hint;
++    sawHealthHint = s->health_hint;
+     return true;
+ }
+ 
+-/*
+-Save the current game state to a save file. The slot number is a single
+-character, '1' through '9', or the letter 'T' for the temporary save file.
+-*/
+ static bbool SaveGameState(char slot_char)
+ {
+-    static char filename[] = FILENAME_BASE ".SV ";
+-    FILE *fp;
+-    word checksum;
+-    bbool failed;
+-
+-    *(filename + SAVE_SLOT_INDEX) = slot_char;
+-
+-    fp = fopen(JoinPath(writePath, filename), "wb");
+-    if (fp == NULL) return false;
+-
+-    putw(playerHealth, fp);
+-    fwrite(&gameScore, 4, 1, fp);
+-    putw((word)gameStars, fp);
+-    putw(levelNum, fp);
+-    putw(playerBombs, fp);
+-    putw(playerHealthCells, fp);
+-    putw(usedCheatCode, fp);
+-    putw(true, fp);  /* bomb hint */
+-    putw(POUNCE_HINT_SEEN, fp);
+-    putw(true, fp);  /* health hint */
+-    checksum = playerHealth + (word)gameStars + levelNum + playerBombs + playerHealthCells;
+-    putw(checksum, fp);
+-
+-    failed = ferror(fp) != 0;
+-    return fclose(fp) == 0 && !failed;
+-}
+-
+-/*
+-Choose a save slot with the keyboard or controller. Space/Enter confirms the
+-highlighted slot; Escape or the controller's bomb button cancels.
+-*/
+-static byte PromptGameSlot(word x, word y)
+-{
+-    byte slot = 1;
+-    byte scancode;
+-    byte display_index;
+-    char slot_display[6] = "  1  ";
+-
++    CosmoSaveState s = {
++        playerHealth, gameScore, (word)gameStars, levelNum, playerBombs,
++        playerHealthCells, usedCheatCode, true, POUNCE_HINT_SEEN, true
++    };
++    return cosmo_save_write(writePath, FILENAME_BASE, slot_char, &s);
++}
++
++/* All choices use the same D-pad, select and back inputs as the other menus. */
++static bbool SaveMenuConfirm(char *title, char *message)
++{
++    word x = UnfoldTextFrame(6, 7, 34, title, "");
++    int yes = false;
++    DrawTextLine(x + 1, 9, message);
++    DrawTextLine(x + 5, 11, "No");
++    DrawTextLine(x + 18, 11, "Yes");
+     for (;;) {
+-        slot_display[0] = slot > 1 ? '<' : ' ';
+-        slot_display[2] = (char)('0' + slot);
+-        slot_display[4] = slot < 9 ? '>' : ' ';
++        byte scancode;
+         EGA_MODE_LATCHED_WRITE();
+-        for (display_index = 0; display_index < 5; ++display_index)
+-            DrawSolidTile(TILE_DARK_GRAY, 18 + display_index + ((y + 1) * 320));
+-        DrawTextLine(18, y + 1, slot_display);
+-        scancode = WaitSpinner(x, y);
+-
++        DrawSolidTile(TILE_DARK_GRAY, x + 3 + 11 * 320);
++        DrawSolidTile(TILE_DARK_GRAY, x + 16 + 11 * 320);
++        DrawTextLine(x + (yes ? 16 : 3), 11, ">");
++        scancode = WaitSpinner(x + 29, 11);
++        if (scancode == SCANCODE_ESC || scancode == scancodeBomb || scancode == SCANCODE_N)
++            return false;
++        if (scancode == SCANCODE_Y) return true;
++        if (scancode == SCANCODE_ENTER || scancode == SCANCODE_SPACE) return yes;
+         if (scancode == scancodeNorth || scancode == SCANCODE_KP_8 ||
+-            scancode == scancodeEast || scancode == SCANCODE_KP_6) {
+-            if (slot < 9) ++slot;
+-        } else if (scancode == scancodeSouth || scancode == SCANCODE_KP_2 ||
+-                   scancode == scancodeWest || scancode == SCANCODE_KP_4) {
+-            if (slot > 1) --slot;
+-        } else if (scancode == SCANCODE_SPACE || scancode == SCANCODE_ENTER) {
+-            return SCANCODE_1 + slot - 1;
+-        } else if (scancode == SCANCODE_ESC || scancode == scancodeBomb) {
+-            return SCANCODE_ESC;
+-        } else {
+-            return scancode;
+-        }
+-    }
+-}
+-
+-/*
+-Present a UI for restoring a saved game, and return the result of the prompt.
+-*/
++            scancode == scancodeSouth || scancode == SCANCODE_KP_2 ||
++            scancode == scancodeWest || scancode == SCANCODE_KP_4 ||
++            scancode == scancodeEast || scancode == SCANCODE_KP_6)
++            yes = !yes;
++    }
++}
++
++enum { SAVE_MENU_FIRST_ROW = 4, SAVE_MENU_DETAIL_ROW = 15, SAVE_MENU_MAX_SLOTS = 10 };
++
++static void SaveLevelName(word level, char name[16])
++{
++    if ((level & 3) >= 2)
++        snprintf(name, 16, "Bonus %d", (int)(level & 3) - 1);
++    else
++        snprintf(name, 16, "Level %02d", (int)(level / 4) * 2 + (level & 3) + 1);
++}
++
++static void DrawSaveDetail(word x, int row, const CosmoSaveInfo *info, bbool saving)
++{
++    char detail[34];
++    int i;
++    EGA_MODE_LATCHED_WRITE();
++    for (i = 0; i < 32; ++i)
++        DrawSolidTile(TILE_DARK_GRAY, x + 1 + i + SAVE_MENU_DETAIL_ROW * 320);
++    if (info->status == COSMO_SAVE_VALID) {
++        if (info->date[0])
++            snprintf(detail, sizeof detail, "Saved %s", info->date);
++        else
++            snprintf(detail, sizeof detail, "Save date unavailable");
++    } else if (info->status == COSMO_SAVE_INVALID) {
++        snprintf(detail, sizeof detail, "Invalid save");
++    } else {
++        snprintf(detail, sizeof detail, "Empty slot");
++    }
++    DrawTextLine(x + 1, SAVE_MENU_DETAIL_ROW, detail);
++    if (saving) DrawTextLine(x + 1, 16, "Saves at start of level");
++    DrawTextLine(x, SAVE_MENU_FIRST_ROW + row, ">");
++}
++
++static char SaveSlotList(bbool saving)
++{
++    CosmoSaveInfo slots[SAVE_MENU_MAX_SLOTS];
++    char names[SAVE_MENU_MAX_SLOTS];
++    int count = saving ? 9 : 10;
++    int selection = 0;
++    bbool selected_default = false;
++    int i;
++    for (i = 0; i < count; ++i) {
++        names[i] = !saving && i == 0 ? 'A' : (char)('1' + i - !saving);
++        ReadGameSlot(names[i], &slots[i]);
++        if (!selected_default &&
++            slots[i].status == (saving ? COSMO_SAVE_EMPTY : COSMO_SAVE_VALID)) {
++            selection = i;
++            selected_default = true;
++        }
++    }
++    for (;;) {
++        word x = UnfoldTextFrame(1, 17, 36, saving ? "Save Game" : "Load Game", "");
++        for (i = 0; i < count; ++i) {
++            char slot[10], level[16], line[34];
++            if (names[i] == 'A') snprintf(slot, sizeof slot, "Autosave");
++            else snprintf(slot, sizeof slot, "Slot %c", names[i]);
++            if (slots[i].status == COSMO_SAVE_VALID) {
++                SaveLevelName(slots[i].state.level, level);
++                snprintf(line, sizeof line, "%-8s %-10s %10lu", slot, level,
++                         (unsigned long)slots[i].state.score);
++            } else {
++                snprintf(line, sizeof line, "%-8s %s", slot,
++                         slots[i].status == COSMO_SAVE_EMPTY ? "Empty" : "Invalid");
++            }
++            DrawTextLine(x + 2, SAVE_MENU_FIRST_ROW + i, line);
++        }
++        DrawSaveDetail(x, selection, &slots[selection], saving);
++        for (;;) {
++            byte key = WaitSpinner(x + 31, 16);
++            int next = selection;
++            if (key == SCANCODE_ESC || key == scancodeBomb) return 0;
++            if (key == scancodeNorth || key == SCANCODE_KP_8 ||
++                key == scancodeWest || key == SCANCODE_KP_4) {
++                next = (selection + count - 1) % count;
++            } else if (key == scancodeSouth || key == SCANCODE_KP_2 ||
++                       key == scancodeEast || key == SCANCODE_KP_6) {
++                next = (selection + 1) % count;
++            } else if (key >= SCANCODE_1 && key <= SCANCODE_9) {
++                next = key - SCANCODE_1 + !saving;
++            } else if (key == SCANCODE_ENTER || key == SCANCODE_SPACE) {
++                if (!saving && slots[selection].status != COSMO_SAVE_VALID) continue;
++                if (saving && slots[selection].status != COSMO_SAVE_EMPTY &&
++                    !SaveMenuConfirm("Overwrite Save?", "Replace this saved game?"))
++                    break; /* rebuild the list after closing the dialogue */
++                return names[selection];
++            }
++            if (selection != next) {
++                EGA_MODE_LATCHED_WRITE();
++                DrawSolidTile(TILE_DARK_GRAY, x + (SAVE_MENU_FIRST_ROW + selection) * 320);
++                selection = next;
++                DrawSaveDetail(x, selection, &slots[selection], saving);
++            }
++        }
++    }
++}
++
+ static byte PromptRestoreGame(void)
+ {
+-    byte scancode;
+-    word x = UnfoldTextFrame(11, 7, 28, "Restore a game.", "");
+-
+-    DrawTextLine(x, 14, " What game number (1-9)?");
+-    scancode = PromptGameSlot(x + 24, 14);
+-
+-    if (scancode == SCANCODE_ESC) {
+-        return RESTORE_GAME_ABORT;
+-    }
+-
+-    if (scancode >= SCANCODE_1 && scancode < SCANCODE_0) {
+-        DrawScancodeCharacter(x + 24, 14, scancode);
+-
+-        if (!LoadGameState('1' + (scancode - SCANCODE_1))) {
+-            return RESTORE_GAME_NOT_FOUND;
+-        } else {
+-            secretLevelPractice = false;
+-#ifdef COSMO_EPISODE4_PREVIEW
+-            levelNum = 0; /* old experimental fourth-episode saves are incompatible */
+-#endif
+-            return RESTORE_GAME_SUCCESS;
+-        }
+-    } else {
+-        x = UnfoldTextFrame(11, 4, 28, "Invalid game number!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+-        WaitSpinner(x + 25, 13);
+-    }
+-
+-    return RESTORE_GAME_ABORT;
+-}
+-
+-/*
+-Present a UI for saving the game. As the prompt says, the save file will be
+-written with the state of the game when the level was last started.
+-*/
++    char slot = SaveSlotList(false);
++    if (!slot) return RESTORE_GAME_ABORT;
++    if (!LoadGameState(slot)) return RESTORE_GAME_NOT_FOUND;
++    secretLevelPractice = false;
++    return RESTORE_GAME_SUCCESS;
++}
++
+ static void PromptSaveGame(void)
+ {
+-    byte scancode;
+-    word tmphealth, tmpbombs, tmplevel, tmpstars, tmpbars;
+-    dword tmpscore;
+-    bbool saved;
+-    if (secretLevelPractice) {
+-        word notice = UnfoldTextFrame(7, 7, 32, "Secret level practice",
+-                                     PlatformMenuText("Enter: Continue", "Tap Select.", "A: Continue", "Cross: Continue", "B: Continue"));
+-        DrawTextLine(notice, 10, "Saving disabled in this run.");
+-        WaitSpinner(notice + 27, 11);
++    word x;
++    if (secretLevelPractice || demoState != DEMO_STATE_NONE) {
++        x = UnfoldTextFrame(7, 7, 32, "Practice Run", "");
++        DrawTextLine(x, 10, "Saving disabled in this run.");
++        WaitSpinner(x + 27, 11);
+         return;
+     }
+-    word x = UnfoldTextFrame(8, 10, 28, "Save a game.", "");
+-
+-    DrawTextLine(x, 11, " What game number (1-9)?");
+-    DrawTextLine(x, 13, " NOTE: Game is saved at");
+-    DrawTextLine(x, 14, " BEGINNING of level.");
+-    scancode = PromptGameSlot(x + 24, 11);
+-
+-    if (scancode == SCANCODE_ESC) {
+-        return;
+-    }
+-
+-    if (scancode >= SCANCODE_1 && scancode < SCANCODE_0) {
+-        DrawScancodeCharacter(x + 24, 11, scancode);
+-
+-        tmphealth = playerHealth;
+-        tmpbombs = playerBombs;
+-        tmpstars = (word)gameStars;
+-        tmplevel = levelNum;
+-        tmpbars = playerHealthCells;
+-        tmpscore = gameScore;
+-
+-        saved = LoadGameState('T') &&
+-            SaveGameState('1' + (scancode - SCANCODE_1));
+-
+-        playerHealth = tmphealth;
+-        playerBombs = tmpbombs;
+-        gameStars = tmpstars;
+-        levelNum = tmplevel;
+-        gameScore = tmpscore;
+-        playerHealthCells = tmpbars;
+-
+-        x = UnfoldTextFrame(7, 4, 20,
+-            saved ? "Game Saved." : "Couldn't save game.", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+-        WaitSpinner(x + 17, 9);
+-    } else {
+-        x = UnfoldTextFrame(11, 4, 28, "Invalid game number!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+-        WaitSpinner(x + 25, 13);
+-    }
++    char slot = SaveSlotList(true);
++    if (!slot) return;
++    /* Copy the level-start state directly. Never mutate the live run to save it. */
++    CosmoSaveInfo info;
++    bbool saved = ReadGameSlot('T', &info) == COSMO_SAVE_VALID &&
++        cosmo_save_write(writePath, FILENAME_BASE, slot, &info.state);
++    x = UnfoldTextFrame(7, 4, 30,
++                        saved ? "Game Saved." : "Could not save game.", "");
++    WaitSpinner(x + 27, 9);
+ }
+ 
+ /* Keep the human-facing order shared with the original debug warp. */
+@@ -10310,6 +10322,7 @@
+     if (index < 0 || index >= WARP_LEVEL_COUNT) return false;
+ 
+     LoadGameState('T');
++    secretLevelPractice = true;
+     InitializeLevel(warpLevels[index]);
+     return true;
+ }
+@@ -10470,13 +10483,13 @@
+ {
+ #ifdef FOREIGN_ORDERS
+     static const byte options[] = {
+-        SCANCODE_B, SCANCODE_R, SCANCODE_S, SCANCODE_I, SCANCODE_H,
++        SCANCODE_L, SCANCODE_B, SCANCODE_R, SCANCODE_S, SCANCODE_I, SCANCODE_H,
+         SCANCODE_G, SCANCODE_O, SCANCODE_F, SCANCODE_A, SCANCODE_D,
+         SCANCODE_C, SCANCODE_T, SCANCODE_Q
+     };
+ #else
+     static const byte options[] = {
+-        SCANCODE_B, SCANCODE_R, SCANCODE_S, SCANCODE_I, SCANCODE_H,
++        SCANCODE_L, SCANCODE_B, SCANCODE_R, SCANCODE_S, SCANCODE_I, SCANCODE_H,
+         SCANCODE_G, SCANCODE_O, SCANCODE_A, SCANCODE_D, SCANCODE_C,
+         SCANCODE_T, SCANCODE_Q
+     };
+@@ -10499,7 +10512,7 @@
+ 
+     word idlecount;
+     byte scancode;
+-    byte menu_option = 0;
++    byte menu_option = FindContinueSlot() ? 0 : 1;
+     register word junk;  /* only here to tie up the SI register */
+ 
+     isNewGame = false;
+@@ -10538,16 +10551,16 @@
+     }
+ 
+     for (;;) {
+-        DrawMainMenu(menu_option);
++        DrawMainMenu(menu_option, FindContinueSlot() != 0);
+ 
+ getkey:
+         scancode = WaitSpinner(28, 20 + YSHIFT);
+ 
+         if (scancode == scancodeNorth || scancode == scancodeSouth) {
+ #ifdef FOREIGN_ORDERS
++            const byte option_count = 14;
++#else
+             const byte option_count = 13;
+-#else
+-            const byte option_count = 12;
+ #endif
+             byte previous_option = menu_option;
+             if (scancode == scancodeNorth)
+@@ -10561,9 +10574,25 @@
+             scancode = MainMenuOptionKey(menu_option);
+ 
+         switch (scancode) {
++        case SCANCODE_L:
++            {
++                char slot = FindContinueSlot();
++                if (slot && LoadGameState(slot)) {
++                    secretLevelPractice = false;
++                    return DEMO_STATE_NONE;
++                }
++                ShowRestoreGameError();
++            }
++            break;
+         case SCANCODE_B:
+         case SCANCODE_ENTER:
+         case SCANCODE_SPACE:
++            {
++                CosmoSaveInfo info;
++                if (ReadGameSlot('A', &info) == COSMO_SAVE_VALID &&
++                    !SaveMenuConfirm("Begin New Game?", "Autosave will be replaced."))
++                    break;
++            }
+             InitializeEpisode();
+             isNewGame = true;
+             pounceHintState = POUNCE_HINT_UNSEEN;
+@@ -10653,8 +10682,8 @@
+     static const byte menu_rows[] = {5, 6, 7, 8, 9, 10};
+     byte selection = 0;
+ 
+-    DrawTextLine(x, 5,  " Save your game");
+-    DrawTextLine(x, 6,  " Restore a game");
++    DrawTextLine(x, 5,  " Save Game");
++    DrawTextLine(x, 6,  " Load Game");
+     DrawTextLine(x, 7,  " Help");
+     DrawTextLine(x, 8,  " Game settings");
+     DrawTextLine(x, 9,  " View High Scores");
+@@ -11714,6 +11743,8 @@
+     SelectActivePage(activePage);
+ 
+     SaveGameState('T');
++    if (!secretLevelPractice && demoState == DEMO_STATE_NONE)
++        SaveGameState('A');
+     StartGameMusic(musicNum);
+ 
+     if (!isAdLibPresent) {
+diff --git a/game2.c b/game2.c
+--- a/game2.c
++++ b/game2.c
+@@ -3844,64 +3844,37 @@
+ /*
+ Draw the main menu frame and text options, but don't wait or process any input.
+ */
+-void DrawMainMenu(byte selected_option)
+-{
++void DrawMainMenu(byte selected_option, bbool continue_available)
++{
++    static char *options[] = {
++        " Continue Game", " Begin New Game", " Load Game", " Story",
++        " Instructions", " High Scores", " Game Settings", " Ordering Info.",
+ #ifdef FOREIGN_ORDERS
+-#   define YSHIFT 1
+-#else
+-#   define YSHIFT 0
+-#endif  /* FOREIGN_ORDERS */
+-
+-    static const byte menu_rows[] = {
+-        5, 6, 7, 8, 9, 10, 12,
+-#ifdef FOREIGN_ORDERS
+-        14, 15, 16, 17, 18, 20
+-#else
+-        14, 15, 16, 17, 19
++        " Foreign Orders",
+ #endif
++        " Apogee's BBS", " Demo", " Credits", " Title Screen", " Quit Game"
+     };
+-    word x = UnfoldTextFrame(2, 20 + YSHIFT, 20, "MAIN MENU", "");
+-    DrawTextLine(x, 5,           " Begin New Game");
+-    DrawTextLine(x, 6,           " Restore A Game");
+-    DrawTextLine(x, 7,           " Story");
+-    DrawTextLine(x, 8,           " Instructions");
+-    DrawTextLine(x, 9,           " High Scores");
+-    DrawTextLine(x, 10,          " Game Settings");
+-    DrawTextLine(x, 12,          " Ordering Info.");
+-#ifdef FOREIGN_ORDERS
+-    DrawTextLine(x, 14,          " Foreign Orders");
+-#endif  /* FOREIGN_ORDERS */
+-    DrawTextLine(x, 14 + YSHIFT, " Apogee's BBS");
+-    DrawTextLine(x, 15 + YSHIFT, " Demo");
+-    DrawTextLine(x, 16 + YSHIFT, " Credits");
+-    DrawTextLine(x, 17 + YSHIFT, " Title Screen");
+-    DrawTextLine(x, 19 + YSHIFT, " Quit Game");
+-
+-    if (selected_option < sizeof menu_rows / sizeof menu_rows[0])
+-        DrawTextLine(x, menu_rows[selected_option], ">");
+-
+-#undef YSHIFT
++    word x = UnfoldTextFrame(2, 20, 20, "MAIN MENU", "");
++    byte i;
++    for (i = 0; i < sizeof options / sizeof options[0]; ++i)
++        DrawTextLine(x, 4 + i, i == 0 && !continue_available ? " Continue (Empty)" : options[i]);
++    if (selected_option < sizeof options / sizeof options[0])
++        DrawTextLine(x, 4 + selected_option, ">");
+ }
+ 
+ /* Move the marker without unfolding and redrawing the whole menu. */
+ void MoveMainMenuCursor(byte previous_option, byte selected_option)
+ {
+ #ifdef FOREIGN_ORDERS
+-    static const byte menu_rows[] = {
+-        5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 17, 18, 20
+-    };
++    const byte count = 14;
+ #else
+-    static const byte menu_rows[] = {
+-        5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 17, 19
+-    };
++    const byte count = 13;
+ #endif
+     word x = 11;
+-
+-    if (previous_option >= sizeof menu_rows / sizeof menu_rows[0] ||
+-        selected_option >= sizeof menu_rows / sizeof menu_rows[0]) return;
++    if (previous_option >= count || selected_option >= count) return;
+     EGA_MODE_LATCHED_WRITE();
+-    DRAW_SOLID_TILE_XY(TILE_DARK_GRAY, x, menu_rows[previous_option]);
+-    DrawTextLine(x, menu_rows[selected_option], ">");
++    DRAW_SOLID_TILE_XY(TILE_DARK_GRAY, x, 4 + previous_option);
++    DrawTextLine(x, 4 + selected_option, ">");
+ }
+ 
+ /*
+diff --git a/glue.h b/glue.h
+--- a/glue.h
++++ b/glue.h
+@@ -273,7 +273,7 @@
+ void ShowCheatMessage(void);
+ void AddScoreForSprite(word sprite_type);
+ void DrawStaticGameScreen(void);
+-void DrawMainMenu(byte selected_option);
++void DrawMainMenu(byte selected_option, bbool continue_available);
+ void MoveMainMenuCursor(byte previous_option, byte selected_option);
+ void ShowBombHint(void);
+ void ShowPounceHint(void);

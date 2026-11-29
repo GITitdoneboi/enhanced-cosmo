@@ -44,10 +44,25 @@
 #define IMF_TICK_RATE 560.0
 
 static SDL_AudioStream *stream;
-#ifdef COSMO_VITA_APP
+#ifdef COSMO_PSP_PROFILE
+static uint64_t profile_audio_window, profile_audio_previous;
+static uint64_t profile_audio_work, profile_audio_gap, profile_audio_max;
+static unsigned profile_audio_calls, profile_audio_samples, profile_audio_late;
+static int profile_audio_rate, profile_audio_frames;
+#endif
+
+#if defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
 static SDL_AudioDeviceID audio_device;
 #endif
+#ifdef COSMO_PSP_APP
+#include "mp3_stream_psp.h"
+static PspMusicStream *psp_music;
+#endif
+#ifdef COSMO_PSP_APP
+static uint32_t psp_phase;     /* modulo 2^32, one square-wave cycle */
+#else
 static double phase;          /* 0..1 across one square wave cycle */
+#endif
 
 static FILE *wav_file;
 static uint32_t wav_frames;
@@ -70,6 +85,17 @@ static struct {
     uint64_t frames;
 } mp3_sound_cache[SFX_CACHE_LIMIT];
 static size_t mp3_sound_cache_count;
+#ifdef COSMO_PSP_APP
+#define PSP_WAV_VOICES 4
+static struct {
+    int asset;
+    uint64_t cursor;
+    unsigned priority;
+    uint32_t sequence;
+} wav_voices[PSP_WAV_VOICES];
+static uint32_t wav_sequence;
+#endif
+
 static SDL_AtomicInt sound_volume_percent = { 100 };
 static SDL_AtomicInt music_volume_percent = { 100 };
 static SDL_AtomicInt music_paused;
@@ -165,6 +191,18 @@ static bool decode_sfx_wav(const char *path, int16_t **samples, uint64_t *frames
     if (!output_frames || output_frames > SIZE_MAX / sizeof *output) goto done;
     output = (int16_t *)malloc((size_t)output_frames * sizeof *output);
     if (!output) goto done;
+#ifdef COSMO_PSP_APP
+    if (rate < 8000 || rate > 192000) goto done;
+    unsigned a = 0, position = 0;
+    for (uint64_t i = 0; i < output_frames; ++i) {
+        unsigned b = a + 1 < source_frames ? a + 1 : a;
+        int32_t value = source[a] * (SAMPLE_RATE - (int)position) + source[b] * (int)position;
+        output[i] = (int16_t)(value / SAMPLE_RATE);
+        position += rate;
+        a += position / SAMPLE_RATE;
+        position %= SAMPLE_RATE;
+    }
+#else
     for (uint64_t i = 0; i < output_frames; ++i) {
         double at = (double)i * rate / SAMPLE_RATE;
         uint64_t a = (uint64_t)at;
@@ -175,6 +213,7 @@ static bool decode_sfx_wav(const char *path, int16_t **samples, uint64_t *frames
         if (value < -32768.0) value = -32768.0;
         output[i] = (int16_t)value;
     }
+#endif
     *samples = output; *frames = output_frames; output = NULL; ok = true;
 done:
     free(source); free(output); fclose(fp); return ok;
@@ -251,7 +290,7 @@ static void wav_close(void)
     fclose(wav_file);
     wav_file = NULL;
 
-    printf("cosmo: wrote %u audio frames to %s\n", wav_frames, wav_path);
+    printf("cosmo: wrote %u audio frames to %s\n", (unsigned)wav_frames, wav_path);
     fflush(stdout);
 }
 
@@ -269,7 +308,9 @@ static void render_speaker(int16_t *out, int frames)
     uint32_t state = speaker_state();
     uint16_t divisor = (uint16_t)(state & 0xFFFF);
     bool gated_on = (state & (1u << 16)) != 0;
+#ifndef COSMO_PSP_APP
     double step;
+#endif
 
     if (!gated_on || divisor == 0) {
         /*
@@ -280,6 +321,14 @@ static void render_speaker(int16_t *out, int frames)
         return;
     }
 
+#ifdef COSMO_PSP_APP
+    uint32_t step = (uint32_t)(((uint64_t)PIT_BASE_HZ << 32) /
+                              ((uint64_t)divisor * SAMPLE_RATE));
+    for (int i = 0; i < frames; ++i) {
+        out[i] = (psp_phase & 0x80000000u) ? -AMPLITUDE : AMPLITUDE;
+        psp_phase += step;
+    }
+#else
     step = (PIT_BASE_HZ / (double)divisor) / (double)SAMPLE_RATE;
 
     for (int i = 0; i < frames; i++) {
@@ -288,6 +337,7 @@ static void render_speaker(int16_t *out, int frames)
         phase += step;
         if (phase >= 1.0) phase -= 1.0;
     }
+#endif
 }
 
 static void render(int16_t *out, int frames)
@@ -300,6 +350,15 @@ static void render(int16_t *out, int frames)
     bool playing_imf = imf_music_data && imf_music_size >= 4;
     float music_gain = music_volume / 100.0f;
 
+#ifdef COSMO_PSP_APP
+    if (psp_music) {
+        music_gain *= MP3_MUSIC_GAIN;
+        if (paused && music_fade_frames == 0)
+            memset(out, 0, (size_t)frames * sizeof *out);
+        else
+            psp_music_render(psp_music, out, frames);
+    } else
+#endif
     if (playing_mp3) {
         music_gain *= MP3_MUSIC_GAIN;
         for (int i = 0; i < frames; ++i) {
@@ -329,6 +388,17 @@ static void render(int16_t *out, int frames)
         if (mp3_sound_samples && mp3_sound_cursor < mp3_sound_frames)
             mixed += (int32_t)((float)mp3_sound_samples[mp3_sound_cursor++] * MP3_MUSIC_GAIN * sound_volume / 100.0f);
 
+#ifdef COSMO_PSP_APP
+        for (int voice = 0; voice < PSP_WAV_VOICES; ++voice) {
+            const int asset = wav_voices[voice].asset - 1;
+            if (asset < 0) continue;
+            const uint64_t cursor = wav_voices[voice].cursor++;
+            mixed += mp3_sound_cache[asset].samples[cursor] * sound_volume / 200;
+            if (wav_voices[voice].cursor == mp3_sound_cache[asset].frames)
+                wav_voices[voice].asset = 0;
+        }
+#endif
+
         if (mixed > 32767) mixed = 32767;
         if (mixed < -32768) mixed = -32768;
 
@@ -353,7 +423,27 @@ void audio_set_volumes(int sound_percent, int music_percent)
 
 bool audio_music_play_mp3(const char *path)
 {
-#ifdef COSMO_MP3_MUSIC
+#ifdef COSMO_PSP_APP
+    /* Only one PSP hardware decoder is needed at a time. Detach the old
+     * stream before waiting for its worker; never block the audio callback. */
+    if (stream) SDL_LockAudioStream(stream);
+    PspMusicStream *old = psp_music;
+    psp_music = NULL;
+    if (stream) SDL_UnlockAudioStream(stream);
+    psp_music_stop(old);
+    PspMusicStream *next = psp_music_start(path);
+    if (!next) return false;
+    if (stream) SDL_LockAudioStream(stream);
+    uint8_t *old_imf = imf_music_data;
+    psp_music = next;
+    imf_music_data = NULL;
+    imf_music_size = imf_music_cursor = 0;
+    imf_music_tick = imf_music_next_due = 0;
+    imf_frames_to_tick = 0.0;
+    if (stream) SDL_UnlockAudioStream(stream);
+    free(old_imf);
+    return true;
+#elif defined(COSMO_MP3_MUSIC)
     int16_t *decoded = NULL;
     uint64_t frames = 0;
     int16_t *old;
@@ -397,6 +487,10 @@ bool audio_music_play_imf(const void *data, size_t size)
     memcpy(copy, data, size);
 
     if (stream) SDL_LockAudioStream(stream);
+#ifdef COSMO_PSP_APP
+    PspMusicStream *old_psp = psp_music;
+    psp_music = NULL;
+#endif
     old_mp3 = mp3_samples;
     old_imf = imf_music_data;
     mp3_samples = NULL;
@@ -408,6 +502,9 @@ bool audio_music_play_imf(const void *data, size_t size)
     imf_music_next_due = 0;
     imf_frames_to_tick = 0.0;
     if (stream) SDL_UnlockAudioStream(stream);
+#ifdef COSMO_PSP_APP
+    psp_music_stop(old_psp);
+#endif
     free(old_mp3);
     free(old_imf);
     opl_reset();
@@ -419,6 +516,10 @@ void audio_music_stop_mp3(void)
     int16_t *old;
     uint8_t *old_imf;
     if (stream) SDL_LockAudioStream(stream);
+#ifdef COSMO_PSP_APP
+    PspMusicStream *old_psp = psp_music;
+    psp_music = NULL;
+#endif
     old = mp3_samples;
     old_imf = imf_music_data;
     mp3_samples = NULL;
@@ -428,6 +529,9 @@ void audio_music_stop_mp3(void)
     imf_music_tick = imf_music_next_due = 0;
     imf_frames_to_tick = 0.0;
     if (stream) SDL_UnlockAudioStream(stream);
+#ifdef COSMO_PSP_APP
+    psp_music_stop(old_psp);
+#endif
     free(old);
     free(old_imf);
     if (old_imf) opl_reset();
@@ -470,6 +574,55 @@ bool audio_sound_preload_asset(const char *path)
     return cache_sound_asset(path) >= 0;
 }
 
+#ifdef COSMO_PSP_APP
+int audio_psp_preload_wav(const char *path)
+{
+    const char *extension = strrchr(path, '.');
+    if (!extension || SDL_strcasecmp(extension, ".wav")) return 0;
+    return cache_sound_asset(path) + 1;
+}
+
+bool audio_psp_play_wav(int handle, unsigned priority, bool critical)
+{
+    if (handle <= 0 || (size_t)handle > mp3_sound_cache_count || !stream) return false;
+    SDL_LockAudioStream(stream);
+    const int limit = critical ? PSP_WAV_VOICES : PSP_WAV_VOICES - 1;
+    int chosen = -1, victim = -1;
+    for (int i = 0; i < limit; ++i) {
+        if (wav_voices[i].asset == handle && wav_voices[i].cursor < SAMPLE_RATE / 50) {
+            SDL_UnlockAudioStream(stream);
+            return true;
+        }
+        if (!wav_voices[i].asset) {
+            chosen = i; /* Critical cues prefer the reserved slot. */
+        } else if (wav_voices[i].priority <= priority &&
+                   (victim < 0 || wav_voices[i].priority < wav_voices[victim].priority ||
+                    (wav_voices[i].priority == wav_voices[victim].priority &&
+                     (int32_t)(wav_voices[i].sequence - wav_voices[victim].sequence) < 0))) {
+            victim = i;
+        }
+    }
+    if (chosen < 0) {
+        chosen = victim;
+    }
+    if (chosen >= 0) {
+        wav_voices[chosen].asset = handle;
+        wav_voices[chosen].cursor = 0;
+        wav_voices[chosen].priority = priority;
+        wav_voices[chosen].sequence = ++wav_sequence;
+    }
+    SDL_UnlockAudioStream(stream);
+    return true;
+}
+
+void audio_psp_stop_wavs(void)
+{
+    if (stream) SDL_LockAudioStream(stream);
+    SDL_memset(wav_voices, 0, sizeof wav_voices);
+    if (stream) SDL_UnlockAudioStream(stream);
+}
+#endif
+
 bool audio_sound_play_asset(const char *path)
 {
     int asset = cache_sound_asset(path);
@@ -494,6 +647,19 @@ static void SDLCALL audio_callback(void *userdata, SDL_AudioStream *audio_stream
                                    int additional_amount, int total_amount)
 {
     int16_t buffer[BUFFER_FRAMES];
+#ifdef COSMO_PSP_PROFILE
+    uint64_t profile_start = SDL_GetTicksNS();
+    unsigned profile_requested_samples = (unsigned)SDL_max(0, additional_amount) / sizeof(int16_t);
+    if (profile_audio_previous) {
+        uint64_t gap = profile_start - profile_audio_previous;
+        if (gap > profile_audio_gap) profile_audio_gap = gap;
+        if (profile_audio_rate && profile_audio_frames &&
+            gap > (uint64_t)profile_audio_frames * 2 * 1000000000ULL / profile_audio_rate)
+            ++profile_audio_late;
+    }
+    profile_audio_previous = profile_start;
+    if (!profile_audio_window) profile_audio_window = profile_start;
+#endif
 
     (void)userdata;
     (void)total_amount;
@@ -516,34 +682,62 @@ static void SDLCALL audio_callback(void *userdata, SDL_AudioStream *audio_stream
 
         additional_amount -= frames * (int)sizeof(int16_t);
     }
+#ifdef COSMO_PSP_PROFILE
+    uint64_t profile_end = SDL_GetTicksNS();
+    uint64_t work = profile_end - profile_start;
+    profile_audio_work += work;
+    if (work > profile_audio_max) profile_audio_max = work;
+    ++profile_audio_calls;
+    profile_audio_samples += profile_requested_samples;
+    if (profile_end - profile_audio_window >= 5000000000ULL) {
+        double elapsed = (profile_end - profile_audio_window) / 1000000000.0;
+        SDL_Log("PSP_AUDIO_PROFILE rate=%d q=%d callbacks=%u source_samples/s=%.0f mean=%.2fms max=%.2fms gap_max=%.2fms late_gaps=%u mp3_buffer=%dms mp3_underruns=%d",
+            profile_audio_rate, profile_audio_frames, profile_audio_calls,
+            profile_audio_samples / elapsed,
+            profile_audio_work / (1000000.0 * profile_audio_calls),
+            profile_audio_max / 1000000.0, profile_audio_gap / 1000000.0, profile_audio_late,
+            psp_music_buffered_ms(psp_music), psp_music_underruns(psp_music));
+        profile_audio_window = profile_end;
+        profile_audio_work = profile_audio_max = profile_audio_gap = 0;
+        profile_audio_calls = profile_audio_samples = profile_audio_late = 0;
+    }
+#endif
 }
 
 /* ------------------------------------------------------------------------ */
 /* Lifecycle                                                                */
 /* ------------------------------------------------------------------------ */
 
-#ifdef COSMO_VITA_APP
-static bool audio_open_vita_stream(const SDL_AudioSpec *source_spec)
+#if defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
+static bool audio_open_console_stream(const SDL_AudioSpec *source_spec)
 {
     SDL_AudioSpec device_request;
     SDL_AudioSpec device_spec;
 
     device_request.format = SDL_AUDIO_S16;
     device_request.channels = 1;
+#ifdef COSMO_PSP_APP
+    device_request.freq = 44100; /* native PSP mono, not the SRC stereo channel */
+#else
     device_request.freq = 48000;
+#endif
     audio_device = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                        &device_request);
     if (!audio_device) return false;
-
+#ifdef COSMO_PSP_APP
+    if (!SDL_PauseAudioDevice(audio_device)) goto fail;
+#endif
     if (!SDL_GetAudioDeviceFormat(audio_device, &device_spec, NULL)) goto fail;
     stream = SDL_CreateAudioStream(source_spec, &device_spec);
     if (!stream) goto fail;
     if (!SDL_BindAudioStream(audio_device, stream)) goto fail;
     if (!SDL_SetAudioStreamGetCallback(stream, audio_callback, NULL)) goto fail;
 
-    SDL_Log("Cosmo audio: Vita output %d Hz, %d channel(s)",
+    SDL_Log("Cosmo audio: console output %d Hz, %d channel(s)",
             device_spec.freq, device_spec.channels);
+#ifndef COSMO_PSP_APP
     if (!SDL_ResumeAudioDevice(audio_device)) goto fail;
+#endif
     return true;
 
 fail:
@@ -574,6 +768,8 @@ bool audio_init(void)
      */
 #ifdef __ANDROID__
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "1024");
+#elif defined(COSMO_PSP_APP)
+    SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "512");
 #else
     SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, "256");
 #endif
@@ -584,8 +780,8 @@ bool audio_init(void)
 
     if (wav_path) wav_open(wav_path);
 
-#ifdef COSMO_VITA_APP
-    if (!audio_open_vita_stream(&spec)) {
+#if defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
+    if (!audio_open_console_stream(&spec)) {
 #else
     stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
                                        &spec, audio_callback, NULL);
@@ -596,7 +792,22 @@ bool audio_init(void)
         return false;
     }
 
-#ifndef COSMO_VITA_APP
+#ifdef COSMO_PSP_PROFILE
+    SDL_AudioSpec actual;
+    if (SDL_GetAudioDeviceFormat(SDL_GetAudioStreamDevice(stream), &actual, &profile_audio_frames)) {
+        profile_audio_rate = actual.freq;
+        SDL_Log("PSP_AUDIO_PROFILE output=%dHz/%dch frames=%d mix=%dHz",
+            actual.freq, actual.channels, profile_audio_frames, SAMPLE_RATE);
+    }
+    profile_audio_window = profile_audio_previous = profile_audio_work = profile_audio_gap = profile_audio_max = 0;
+    profile_audio_calls = profile_audio_samples = profile_audio_late = 0;
+#endif
+#ifdef COSMO_PSP_APP
+    if (!SDL_ResumeAudioDevice(audio_device)) {
+        audio_shutdown();
+        return false;
+    }
+#elif !defined(COSMO_VITA_APP)
     SDL_ResumeAudioStreamDevice(stream);
 #endif
     return true;
@@ -604,13 +815,16 @@ bool audio_init(void)
 
 void audio_shutdown(void)
 {
+#ifdef COSMO_PSP_APP
+    audio_psp_stop_wavs();
+#endif
     audio_music_stop_mp3();
     audio_sound_stop_mp3();
     if (stream) {
         SDL_DestroyAudioStream(stream);
         stream = NULL;
     }
-#ifdef COSMO_VITA_APP
+#if defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
     if (audio_device) {
         SDL_CloseAudioDevice(audio_device);
         audio_device = 0;

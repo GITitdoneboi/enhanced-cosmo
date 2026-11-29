@@ -1,0 +1,344 @@
+--- a/game1.c
++++ b/game1.c
+@@ -5749,7 +5749,7 @@
+ Create a new actor of the specified type located at x,y.
+ Relies on the caller providing the correct index into the main actors array.
+ */
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+ int PlatformLevelResults(void);
+ static bbool levelResultsEnabled;
+ static const struct {
+@@ -6156,7 +6156,7 @@
+ static bbool NewActorAtIndex(word index, word actor_type, word x, word y)
+ {
+     /* This is probably to save having to pass this 240+ times below. */
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+     mapPickup[index] = incomingPickup;
+     mapEnemy[index] = incomingEnemy;
+     mapContainer[index] = 0;
+@@ -7244,7 +7244,7 @@
+ 
+         if (sp->actor != ACT_BASKET_NULL) continue;
+ 
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         spawnerPickup[i] = incomingPickup;
+         spawnerEnemy[i] = incomingEnemy;
+ #endif
+@@ -7288,12 +7288,12 @@
+                 ((void)sp->y--, TestSpriteMove(DIR4_NORTH, sp->actor, 0, sp->x, sp->y)) != MOVE_FREE
+             )
+         ) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             incomingPickup = spawnerPickup[i];
+             incomingEnemy = spawnerEnemy[i];
+ #endif
+             NewActor(sp->actor, sp->x, sp->y + 1);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             incomingPickup = 0;
+             incomingEnemy = 0;
+ #endif
+@@ -7301,12 +7301,12 @@
+             sp->actor = ACT_BASKET_NULL;
+ 
+         } else if (sp->age == 11) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             incomingPickup = spawnerPickup[i];
+             incomingEnemy = spawnerEnemy[i];
+ #endif
+             NewActor(sp->actor, sp->x, sp->y);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             incomingPickup = 0;
+             incomingEnemy = 0;
+ #endif
+@@ -7628,7 +7628,7 @@
+         StartSound(SND_BARREL_DESTROY_2);
+     }
+ 
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+     if (mapContainer[index]) {
+         if (mapContainer[index] == 2) barrelsDestroyed++;
+         else boxesBroken++;
+@@ -7640,7 +7640,7 @@
+     }
+ #endif
+     NewSpawner(act->data1, act->x + 1, act->y);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+     incomingPickup = 0;
+     incomingEnemy = 0;
+ #endif
+@@ -7721,7 +7721,7 @@
+             nextDrawMode = DRAW_MODE_WHITE;
+             act->data1--;
+             if (act->data1 == 0) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7752,7 +7752,7 @@
+             act->data5--;
+             nextDrawMode = DRAW_MODE_WHITE;
+             if (act->data5 == 0) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7773,7 +7773,7 @@
+     case SPR_BIRD:
+         if (act->hurtcooldown == 0 && TryPounce(7)) {
+             StartSound(SND_PLAYER_POUNCE);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -7806,7 +7806,7 @@
+             if (act->data5 > 0) act->data5--;
+             if (act->data5 == 0) {
+                 NewPounceDecoration(act->x, act->y);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7842,7 +7842,7 @@
+             if (act->data5 == 0) {
+                 NewActor(ACT_STAR_FLOAT, act->x, act->y);
+                 NewPounceDecoration(act->x, act->y);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7865,7 +7865,7 @@
+                 act->data5--;
+             }
+             if (act->data5 == 0 || sprite_type == SPR_RED_CHOMPER) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7883,7 +7883,7 @@
+             AddScoreForSprite(SPR_PINK_WORM);
+             StartSound(SND_PLAYER_POUNCE);
+             NewPounceDecoration(act->x, act->y);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -8007,12 +8007,12 @@
+ 
+     switch (sprite_type) {
+     case SPR_STAR:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+         NewDecoration(SPR_SPARKLE_LONG, 8, x, y, DIR8_NONE, 1);
+         gameStars++;
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8042,7 +8042,7 @@
+     case SPR_50:  /* " " " ACT_PYRAMID_FLOOR " " " */
+         HurtPlayer();
+         if (act->sprite == SPR_PROJECTILE) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -8100,10 +8100,10 @@
+         return false;
+ 
+     case SPR_POWER_UP:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8128,10 +8128,10 @@
+     case SPR_RED_TOMATO:
+     case SPR_YEL_PEAR:
+     case SPR_ONION:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8160,10 +8160,10 @@
+     case SPR_RED_LEAFY:
+     case SPR_BRN_PEAR:
+     case SPR_CANDY_CORN:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8182,10 +8182,10 @@
+         return true;
+ 
+     case SPR_HAMBURGER:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8212,10 +8212,10 @@
+ 
+     case SPR_BOMB_IDLE:
+         if (playerBombs <= 8) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -8262,7 +8262,7 @@
+                 nextDrawMode = DRAW_MODE_WHITE;
+                 act->data2--;
+                 if (act->data2 == 0) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+                     RecordEnemy(index);
+ #endif
+                     act->dead = true;
+@@ -8381,10 +8381,10 @@
+     case SPR_ROTATING_ORNAMENT:
+     case SPR_GRN_EMERALD:
+     case SPR_CLR_DIAMOND:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8396,10 +8396,10 @@
+ 
+     case SPR_BLU_CRYSTAL:
+     case SPR_RED_CRYSTAL:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8414,10 +8414,10 @@
+     case SPR_GRY_OCTAHEDRON:
+     case SPR_BLU_EMERALD:
+     case SPR_HEADPHONES:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8453,10 +8453,10 @@
+         return false;
+ 
+     case SPR_INVINCIBILITY_CUBE:
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordPickup(index);
+ #endif
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8588,7 +8588,7 @@
+ 
+     word y_before_tick = act->y;
+     act->tickfunc(index);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+     if (act->sprite == SPR_BOSS && (winLevel || winGame)) RecordEnemy(index);
+ #endif
+ 
+@@ -8596,7 +8596,7 @@
+         IsNearExplosion(act->sprite, act->frame, act->x, act->y) &&
+         CanExplode(act->sprite, act->frame, act->x, act->y)
+     ) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -11095,7 +11095,7 @@
+ #endif
+             StopMusic();
+             StartSound(SND_WIN_LEVEL);
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+             ShowItemResults();
+             ShowEnemyResults();
+ #endif
+@@ -11109,7 +11109,7 @@
+ 
+     PlatformSetMotionInterpolationPaused(1);
+     StopMusic();
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+     if (winGame) {
+         ShowItemResults();
+         ShowEnemyResults();
+@@ -11196,7 +11196,7 @@
+     if (map_actor_type < 31) return;
+ 
+     if (NewActorAtIndex(index, map_actor_type - 31, x_origin, y_origin)) {
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+         if (levelResultsEnabled) {
+             Actor *act = actors + index;
+             byte type = ItemType(act->sprite);
+@@ -11263,7 +11263,7 @@
+     }
+ 
+     actorwords = getw(fp);  /* total size of actor data, in words */
+-#if defined(_WIN32) || defined(__ANDROID__)
++#if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+     levelResultsEnabled = PlatformLevelResults() != 0;
+     memset(mapPickup, 0, sizeof mapPickup);
+     memset(mapContainer, 0, sizeof mapContainer);

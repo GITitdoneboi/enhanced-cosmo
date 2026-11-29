@@ -1,0 +1,416 @@
+diff --git a/game1.c b/game1.c
+--- a/game1.c
++++ b/game1.c
+@@ -5749,9 +5749,201 @@
+ Create a new actor of the specified type located at x,y.
+ Relies on the caller providing the correct index into the main actors array.
+ */
++#ifdef _WIN32
++static const struct {
++    word sprite;
++    char *name;
++} itemTypes[] = {
++    {SPR_STAR, "Star"},
++    {SPR_GRN_TOMATO, "Green Tomato"},
++    {SPR_RED_TOMATO, "Red Tomato"},
++    {SPR_YEL_PEAR, "Yellow Pear"},
++    {SPR_ONION, "Onion"},
++    {SPR_GRAPES, "Grapes"},
++    {SPR_DANCING_MUSHROOM, "Dancing Mushroom"},
++    {SPR_BOTTLE_DRINK, "Bottled Drink"},
++    {SPR_GRN_GOURD, "Green Gourd"},
++    {SPR_BLU_SPHERES, "Blue Spheres"},
++    {SPR_POD, "Pod"},
++    {SPR_PEA_PILE, "Pea Pile"},
++    {SPR_LUMPY_FRUIT, "Lumpy Fruit"},
++    {SPR_HORN, "Horn"},
++    {SPR_RED_BERRIES, "Red Berries"},
++    {SPR_YEL_FRUIT_VINE, "Yellow Vine Fruit"},
++    {SPR_HEADDRESS, "Headdress"},
++    {SPR_ROOT, "Root"},
++    {SPR_REDGRN_BERRIES, "Mixed Berries"},
++    {SPR_RED_GOURD, "Red Gourd"},
++    {SPR_BANANAS, "Bananas"},
++    {SPR_RED_LEAFY, "Red Leafy"},
++    {SPR_BRN_PEAR, "Brown Pear"},
++    {SPR_CANDY_CORN, "Candy Corn"},
++    {SPR_POWER_UP, "Power Up"},
++    {SPR_HAMBURGER, "Hamburger"},
++    {SPR_BOMB_IDLE, "Bomb"},
++    {SPR_ROTATING_ORNAMENT, "Ornament"},
++    {SPR_GRN_EMERALD, "Green Emerald"},
++    {SPR_CLR_DIAMOND, "Clear Diamond"},
++    {SPR_BLU_CRYSTAL, "Blue Crystal"},
++    {SPR_RED_CRYSTAL, "Red Crystal"},
++    {SPR_CYA_DIAMOND, "Cyan Diamond"},
++    {SPR_RED_DIAMOND, "Red Diamond"},
++    {SPR_GRY_OCTAHEDRON, "Gray Octahedron"},
++    {SPR_BLU_EMERALD, "Blue Emerald"},
++    {SPR_HEADPHONES, "Headphones"},
++    {SPR_INVINCIBILITY_CUBE, "Invincibility"},
++};
++#define ITEM_TYPES (sizeof itemTypes / sizeof itemTypes[0])
++static byte mapPickup[MAX_ACTORS], spawnerPickup[MAX_SPAWNERS], incomingPickup;
++static byte mapContainer[MAX_ACTORS];
++static unsigned itemTotal[ITEM_TYPES], itemFound[ITEM_TYPES];
++static unsigned boxesTotal, boxesBroken, pickupsTotal, pickupsFound;
++
++static word ContainerPickupSprite(word actor)
++{
++    switch (actor) {
++    case ACT_BLU_CRYSTAL: return SPR_BLU_CRYSTAL;
++    case ACT_BLU_EMERALD: return SPR_BLU_EMERALD;
++    case ACT_BLU_SPHERES: return SPR_BLU_SPHERES;
++    case ACT_BOMB_IDLE: return SPR_BOMB_IDLE;
++    case ACT_BOTTLE_DRINK: return SPR_BOTTLE_DRINK;
++    case ACT_BRN_PEAR: return SPR_BRN_PEAR;
++    case ACT_CANDY_CORN: return SPR_CANDY_CORN;
++    case ACT_CLR_DIAMOND: return SPR_CLR_DIAMOND;
++    case ACT_CYA_DIAMOND: return SPR_CYA_DIAMOND;
++    case ACT_DANCING_MUSHROOM: return SPR_DANCING_MUSHROOM;
++    case ACT_GRN_EMERALD: return SPR_GRN_EMERALD;
++    case ACT_GRN_GOURD: return SPR_GRN_GOURD;
++    case ACT_GRN_TOMATO: return SPR_GRN_TOMATO;
++    case ACT_GRY_OCTAHEDRON: return SPR_GRY_OCTAHEDRON;
++    case ACT_HAMBURGER: return SPR_HAMBURGER;
++    case ACT_HEADDRESS: return SPR_HEADDRESS;
++    case ACT_HEADPHONES: return SPR_HEADPHONES;
++    case ACT_HORN: return SPR_HORN;
++    case ACT_LUMPY_FRUIT: return SPR_LUMPY_FRUIT;
++    case ACT_ONION: return SPR_ONION;
++    case ACT_PEA_PILE: return SPR_PEA_PILE;
++    case ACT_POD: return SPR_POD;
++    case ACT_POWER_UP_FLOAT: return SPR_POWER_UP;
++    case ACT_REDGRN_BERRIES: return SPR_REDGRN_BERRIES;
++    case ACT_RED_CRYSTAL_FLOOR: return SPR_RED_CRYSTAL;
++    case ACT_RED_DIAMOND: return SPR_RED_DIAMOND;
++    case ACT_RED_GOURD: return SPR_RED_GOURD;
++    case ACT_RED_LEAFY: return SPR_RED_LEAFY;
++    case ACT_RED_TOMATO: return SPR_RED_TOMATO;
++    case ACT_ROOT: return SPR_ROOT;
++    case ACT_ROTATING_ORNAMENT: return SPR_ROTATING_ORNAMENT;
++    case ACT_YEL_PEAR: return SPR_YEL_PEAR;
++    default: return 0;
++    }
++}
++
++static byte ItemType(word sprite)
++{
++    unsigned i;
++    for (i = 0; i < ITEM_TYPES; ++i)
++        if (itemTypes[i].sprite == sprite) return i + 1;
++    return 0;
++}
++
++static void RecordPickup(word index)
++{
++    byte type = mapPickup[index];
++    if (!type || demoState != DEMO_STATE_NONE) return;
++    mapPickup[index] = 0;
++    itemFound[type - 1]++;
++    pickupsFound++;
++}
++
++static void ShowItemResults(void)
++{
++    unsigned found = pickupsFound, total = pickupsTotal;
++    byte listed[ITEM_TYPES];
++    unsigned entries = 0, page = 0;
++    unsigned count, available, best = 0;
++    char filename[48], line[48];
++    FILE *fp;
++    bbool saved = true;
++
++    if (demoState != DEMO_STATE_NONE || (!total && !boxesTotal)) return;
++    for (count = 0; count < ITEM_TYPES; ++count)
++        if (itemTotal[count]) listed[entries++] = count;
++    snprintf(filename, sizeof filename, "COSMO%d-items-%u.txt", EPISODE, (unsigned)levelNum);
++    fp = fopen(filename, "r");
++    if (fp) {
++        while (fgets(line, sizeof line, fp)) {
++            if (sscanf(line, "%u %u", &count, &available) == 2 &&
++                available == total && count <= total && count > best)
++                best = count;
++        }
++        fclose(fp);
++    }
++    if (found > best) {
++        fp = fopen(filename, "a");
++        if (fp) {
++            /* Start a fresh line even if the last write was interrupted. */
++            saved = fprintf(fp, "\n%u %u\n", found, total) > 0;
++            if (fclose(fp) != 0) saved = false;
++        } else {
++            saved = false;
++        }
++        if (saved) best = found;
++    }
++
++    FadeOut();
++#ifdef COSMO_WIDESCREEN
++    ClearWideTerrain();
++#endif
++    SelectDrawPage(0);
++    SelectActivePage(0);
++    ClearScreen();
++    do {
++        const unsigned perPage = 12;
++        unsigned first = page * perPage;
++        bbool more = first + perPage < entries;
++        byte key;
++        UnfoldTextFrame(1, 23, 38, "Level Items",
++                      more ? "Enter or A: Next   Esc: Skip" : "Enter or A: Continue");
++        snprintf(line, sizeof line, "Items %u of %u    Best %u of %u", found, total, best, total);
++        DrawTextLine(3, 3, line);
++        snprintf(line, sizeof line, "Boxes broken %u of %u", boxesBroken, boxesTotal);
++        DrawTextLine(3, 4, line);
++        for (count = first; count < entries && count < first + perPage; ++count) {
++            unsigned item = listed[count], slot = count - first;
++            word sprite = itemTypes[item].sprite;
++            word dimensions = actorInfoData[sprite];
++            word tileWidth = actorInfoData[dimensions + 1], tileHeight = actorInfoData[dimensions];
++            word x = 3 + (slot % 3) * 12;
++            word rowTop = 5 + (slot / 3) * 4;
++            DrawSprite(sprite, 0, x, rowTop + (tileHeight + 2) / 2, DRAW_MODE_ABSOLUTE);
++            /* Centre the full sprite in a four-tile row, including hanging stems. */
++            snprintf(line, sizeof line, "%u/%u", itemFound[item], itemTotal[item]);
++            DrawTextLine(x + (tileWidth < 4 ? 4 : tileWidth + 1), rowTop + 1, line);
++        }
++        if (!saved) DrawTextLine(3, 21, "Could not save best");
++        else if (total && best == total) DrawTextLine(3, 21, "Collection complete!");
++        if (entries > perPage) {
++            snprintf(line, sizeof line, "%u of %u", page + 1, (entries + perPage - 1) / perPage);
++            DrawTextLine(29, 21, line);
++        }
++        if (page == 0) FadeIn();
++        do {
++            key = WaitSpinner(36, 21);
++        } while (key != SCANCODE_ESC && key != SCANCODE_ENTER && key != SCANCODE_SPACE);
++        if (key == SCANCODE_ESC || !more) break;
++        ++page;
++    } while (true);
++    FadeOut();
++}
++#endif
++
+ static bbool NewActorAtIndex(word index, word actor_type, word x, word y)
+ {
+     /* This is probably to save having to pass this 240+ times below. */
++#ifdef _WIN32
++    mapPickup[index] = incomingPickup;
++    mapContainer[index] = 0;
++#endif
+     nextActorIndex = index;
+ 
+ #define F false
+@@ -6835,6 +7027,9 @@
+ 
+         if (sp->actor != ACT_BASKET_NULL) continue;
+ 
++#ifdef _WIN32
++        spawnerPickup[i] = incomingPickup;
++#endif
+         ++previewSpawnerIdentity[i];
+         sp->actor = actor_type;
+         sp->x = x_origin;
+@@ -6875,12 +7070,24 @@
+                 ((void)sp->y--, TestSpriteMove(DIR4_NORTH, sp->actor, 0, sp->x, sp->y)) != MOVE_FREE
+             )
+         ) {
++#ifdef _WIN32
++            incomingPickup = spawnerPickup[i];
++#endif
+             NewActor(sp->actor, sp->x, sp->y + 1);
++#ifdef _WIN32
++            incomingPickup = 0;
++#endif
+             DrawPreviewSpawner(i, sp, sp->y + 1, DRAW_MODE_NORMAL);
+             sp->actor = ACT_BASKET_NULL;
+ 
+         } else if (sp->age == 11) {
++#ifdef _WIN32
++            incomingPickup = spawnerPickup[i];
++#endif
+             NewActor(sp->actor, sp->x, sp->y);
++#ifdef _WIN32
++            incomingPickup = 0;
++#endif
+             DrawPreviewSpawner(i, sp, sp->y, DRAW_MODE_FLIPPED);
+             sp->actor = ACT_BASKET_NULL;
+ 
+@@ -7199,7 +7406,18 @@
+         StartSound(SND_BARREL_DESTROY_2);
+     }
+ 
++#ifdef _WIN32
++    if (mapContainer[index]) {
++        boxesBroken++;
++        mapContainer[index] = 0;
++        incomingPickup = mapPickup[index];
++        mapPickup[index] = 0;
++    }
++#endif
+     NewSpawner(act->data1, act->x + 1, act->y);
++#ifdef _WIN32
++    incomingPickup = 0;
++#endif
+ 
+     if (numBarrels == 1) {
+         NewActor(ACT_SPEECH_WOW_50K, playerX - 1, playerY - 5);
+@@ -7542,6 +7760,9 @@
+ 
+     switch (sprite_type) {
+     case SPR_STAR:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         NewDecoration(SPR_SPARKLE_LONG, 8, x, y, DIR8_NONE, 1);
+         gameStars++;
+         act->dead = true;
+@@ -7626,6 +7847,9 @@
+         return false;
+ 
+     case SPR_POWER_UP:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         StartSound(SND_BIG_PRIZE);
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+@@ -7648,6 +7872,9 @@
+     case SPR_RED_TOMATO:
+     case SPR_YEL_PEAR:
+     case SPR_ONION:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         AddScore(200);
+         NewActor(ACT_SCORE_EFFECT_200, x, y);
+@@ -7674,6 +7901,9 @@
+     case SPR_RED_LEAFY:
+     case SPR_BRN_PEAR:
+     case SPR_CANDY_CORN:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         if (
+             sprite_type == SPR_YEL_FRUIT_VINE || sprite_type == SPR_BANANAS ||
+@@ -7690,6 +7920,9 @@
+         return true;
+ 
+     case SPR_HAMBURGER:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         AddScore(12800);
+         NewActor(ACT_SCORE_EFFECT_12800, x, y);
+@@ -7714,6 +7947,9 @@
+ 
+     case SPR_BOMB_IDLE:
+         if (playerBombs <= 8) {
++#ifdef _WIN32
++            RecordPickup(index);
++#endif
+             act->dead = true;
+             playerBombs++;
+             sawBombHint = true;
+@@ -7874,6 +8110,9 @@
+     case SPR_ROTATING_ORNAMENT:
+     case SPR_GRN_EMERALD:
+     case SPR_CLR_DIAMOND:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+         AddScore(3200);
+@@ -7883,6 +8122,9 @@
+ 
+     case SPR_BLU_CRYSTAL:
+     case SPR_RED_CRYSTAL:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+         AddScore(1600);
+@@ -7895,6 +8137,9 @@
+     case SPR_GRY_OCTAHEDRON:
+     case SPR_BLU_EMERALD:
+     case SPR_HEADPHONES:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+         AddScore(800);
+@@ -7928,6 +8173,9 @@
+         return false;
+ 
+     case SPR_INVINCIBILITY_CUBE:
++#ifdef _WIN32
++        RecordPickup(index);
++#endif
+         act->dead = true;
+         NewActor(ACT_INVINCIBILITY_BUBB, playerX - 1, playerY + 1);
+         NewDecoration(SPR_SPARKLE_LONG, 8, x, y, DIR8_NONE, 1);
+@@ -10545,6 +10793,9 @@
+ #endif
+             StopMusic();
+             StartSound(SND_WIN_LEVEL);
++#ifdef _WIN32
++            ShowItemResults();
++#endif
+             NextLevel();
+             InitializeLevel(levelNum);
+             PlatformSetMotionInterpolationPaused(0);
+@@ -10555,6 +10806,9 @@
+ 
+     PlatformSetMotionInterpolationPaused(1);
+     StopMusic();
++#ifdef _WIN32
++    if (winGame) ShowItemResults();
++#endif
+     ShowEnding();
+     PlatformSetMotionInterpolationPaused(0);
+ }
+@@ -10636,6 +10890,20 @@
+     if (map_actor_type < 31) return;
+ 
+     if (NewActorAtIndex(index, map_actor_type - 31, x_origin, y_origin)) {
++#ifdef _WIN32
++        Actor *act = actors + index;
++        byte type = ItemType(act->sprite);
++        if (act->sprite == SPR_BASKET || act->sprite == SPR_BARREL) {
++            mapContainer[index] = 1;
++            boxesTotal++;
++            type = ItemType(ContainerPickupSprite(act->data1));
++        }
++        mapPickup[index] = type;
++        if (type) {
++            itemTotal[type - 1]++;
++            pickupsTotal++;
++        }
++#endif
+         numActors++;
+     }
+ }
+@@ -10682,6 +10950,15 @@
+     }
+ 
+     actorwords = getw(fp);  /* total size of actor data, in words */
++#ifdef _WIN32
++    memset(mapPickup, 0, sizeof mapPickup);
++    memset(mapContainer, 0, sizeof mapContainer);
++    memset(spawnerPickup, 0, sizeof spawnerPickup);
++    incomingPickup = 0;
++    boxesTotal = boxesBroken = pickupsTotal = pickupsFound = 0;
++    memset(itemTotal, 0, sizeof itemTotal);
++    memset(itemFound, 0, sizeof itemFound);
++#endif
+     numActors = 0;
+     numPlatforms = 0;
+     numFountains = 0;

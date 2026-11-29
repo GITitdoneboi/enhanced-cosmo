@@ -40,6 +40,11 @@ void audio_music_stop_mp3(void);
 void audio_set_music_paused(bool paused);
 
 /* Play a one-shot WAV or MP3 effect. False means use the original effect. */
+#ifdef COSMO_PSP_APP
+int audio_psp_preload_wav(const char *path);
+bool audio_psp_play_wav(int handle, unsigned priority, bool critical);
+void audio_psp_stop_wavs(void);
+#endif
 bool audio_sound_play_asset(const char *path);
 bool audio_sound_preload_asset(const char *path);
 void audio_sound_stop_mp3(void);

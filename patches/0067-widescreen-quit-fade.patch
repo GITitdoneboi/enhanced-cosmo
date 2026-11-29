@@ -1,0 +1,38 @@
+diff --git a/game1.c b/game1.c
+index 8adc6e4..7f7b765 100644
+--- a/game1.c
++++ b/game1.c
+@@ -8865,6 +8865,9 @@ static void ExitClean(void)
+     enable();
+ 
+     FadeOut();
++#ifdef COSMO_WIDESCREEN
++    ClearWideTerrain();
++#endif
+ 
+     textmode(C80);
+ 
+@@ -11754,9 +11757,6 @@ void InnerMain(int argc, char *argv[])
+ 
+         isInGame = true;
+         GameLoop(demoState);
+-#ifdef COSMO_WIDESCREEN
+-        ClearWideTerrain();
+-#endif
+         isInGame = false;
+ #ifdef COSMO_TOUCH_PREVIEW
+         PlatformSetTouchContext(TOUCH_MENU);
+diff --git a/game2.c b/game2.c
+index 01c9a21..a11408a 100644
+--- a/game2.c
++++ b/game2.c
+@@ -1445,6 +1445,9 @@ void CheckHighScoreAndShow(void)
+     int i;
+ 
+     FadeOut();
++#ifdef COSMO_WIDESCREEN
++    ClearWideTerrain();
++#endif
+     SelectDrawPage(0);
+     SelectActivePage(0);
+     ClearScreen();

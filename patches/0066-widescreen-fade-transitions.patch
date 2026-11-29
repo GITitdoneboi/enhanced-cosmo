@@ -1,0 +1,71 @@
+diff --git a/game1.c b/game1.c
+index 54dfb33..8adc6e4 100644
+--- a/game1.c
++++ b/game1.c
+@@ -593,6 +593,9 @@ void DrawFullscreenImage(word image_num)
+     EGA_MODE_DEFAULT();
+     EGA_BIT_MASK_DEFAULT();
+     FadeOut();
++#ifdef COSMO_WIDESCREEN
++    ClearWideTerrain();
++#endif
+     SelectDrawPage(0);
+ 
+     {  /* for scope */
+@@ -10988,6 +10991,9 @@ static void ShowSectionIntermission(char *top_text, char *bottom_text)
+     word x;
+ 
+     FadeOut();
++#ifdef COSMO_WIDESCREEN
++    ClearWideTerrain();
++#endif
+     SelectDrawPage(0);
+     SelectActivePage(0);
+     ClearScreen();
+@@ -11221,9 +11227,6 @@ static void GameLoop(byte demo_state)
+         if (winLevel) {
+             winLevel = false;
+             PlatformSetMotionInterpolationPaused(1);
+-#ifdef COSMO_WIDESCREEN
+-            ClearWideTerrain();
+-#endif
+             StopMusic();
+             StartSound(SND_WIN_LEVEL);
+ #if defined(_WIN32) || defined(__ANDROID__) || defined(COSMO_PSP_APP)
+@@ -11600,9 +11603,6 @@ void InitializeLevel(word level_num)
+     static word mapVariables, musicNum;
+     FILE *fp;
+     word bdnum;
+-#ifdef COSMO_WIDESCREEN
+-    ClearWideTerrain();
+-#endif
+ 
+     if (level_num == 0 && isNewGame) {
+         DrawFullscreenImage(IMAGE_ONE_MOMENT);
+@@ -11610,6 +11610,9 @@ void InitializeLevel(word level_num)
+         WaitSoft(300);
+     } else {
+         FadeOut();
++#ifdef COSMO_WIDESCREEN
++        ClearWideTerrain();
++#endif
+     }
+ 
+     fp = GroupEntryFp(mapNames[level_num]);
+@@ -11668,6 +11671,16 @@ void InitializeLevel(word level_num)
+     InitializeSpawners();
+ 
+     ClearGameScreen();
++#ifdef COSMO_WIDESCREEN
++    /* The HUD is drawn before the first gameplay frame. Keep both pages wide
++       during its fade-in, with empty terrain until DrawMapRegion fills it. */
++    if (WideWorldEnabled()) {
++        SelectDrawPage(0);
++        BeginWideTerrain();
++        SelectDrawPage(1);
++        BeginWideTerrain();
++    }
++#endif
+     SelectDrawPage(activePage);
+     activePage = !activePage;
+     SelectActivePage(activePage);

@@ -27,6 +27,10 @@
  * Returns false only if no game data could be found anywhere.
  */
 bool paths_init(void);
+#ifdef COSMO_PSP_APP
+/* Capture the original EBOOT location before entering a data directory. */
+void paths_psp_set_launch_path(const char *argv0);
+#endif
 
 /* The directory holding the group files. Valid after paths_init(). */
 const char *paths_data_dir(void);

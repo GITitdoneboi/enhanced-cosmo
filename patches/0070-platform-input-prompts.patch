@@ -1,0 +1,920 @@
+diff --git a/game1.c b/game1.c
+index 1bb2901..9dd04b4 100644
+--- a/game1.c
++++ b/game1.c
+@@ -6027,8 +6027,8 @@ static void ShowItemResults(void)
+         unsigned first = page * perPage;
+         bbool more = first + perPage < entries;
+         byte key;
+-        char *prompt = more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
+-                            : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue");
++        char *prompt = more ? PlatformMenuText("Enter: Next Esc: Skip", "Select: Next   Back: Skip", "A: Next B: Skip", "Cross: Next Circle: Skip", "B: Next A: Skip")
++                            : PlatformMenuText("Enter: Continue", "Tap Select to continue", "A: Continue", "Cross: Continue", "B: Continue");
+         word spinnerX = 21 + (strlen(prompt) + 1) / 2;
+         UnfoldTextFrame(1, 23, 38, saved || entries - first <= 9 ? "Level Items" : "Level Items - Save failed", prompt);
+         snprintf(line, sizeof line, "Items %u of %u", found, total);
+@@ -6114,8 +6114,8 @@ static void ShowEnemyResults(void)
+         unsigned first = page * perPage;
+         bbool more = first + perPage < entries;
+         byte key;
+-        char *prompt = more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
+-                            : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue");
++        char *prompt = more ? PlatformMenuText("Enter: Next Esc: Skip", "Select: Next   Back: Skip", "A: Next B: Skip", "Cross: Next Circle: Skip", "B: Next A: Skip")
++                            : PlatformMenuText("Enter: Continue", "Tap Select to continue", "A: Continue", "Cross: Continue", "B: Continue");
+         word spinnerX = 21 + (strlen(prompt) + 1) / 2;
+         UnfoldTextFrame(1, 23, 38, "Enemies Defeated", prompt);
+         if (total) {
+@@ -10209,7 +10209,7 @@ Present a UI for restoring a saved game, and return the result of the prompt.
+ static byte PromptRestoreGame(void)
+ {
+     byte scancode;
+-    word x = UnfoldTextFrame(11, 7, 28, "Restore a game.", TOUCH_MENU_TEXT("Press ESC to quit.", "Select or Back."));
++    word x = UnfoldTextFrame(11, 7, 28, "Restore a game.", PlatformMenuText("Esc: Back", "Select or Back.", "Select: OK / Back", "A: OK B: Back", "Cross / Circle"));
+ 
+     DrawTextLine(x, 14, " What game number (1-9)?");
+     scancode = PromptGameSlot(x + 24, 14);
+@@ -10231,7 +10231,7 @@ static byte PromptRestoreGame(void)
+             return RESTORE_GAME_SUCCESS;
+         }
+     } else {
+-        x = UnfoldTextFrame(11, 4, 28, "Invalid game number!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++        x = UnfoldTextFrame(11, 4, 28, "Invalid game number!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+         WaitSpinner(x + 25, 13);
+     }
+ 
+@@ -10250,12 +10250,12 @@ static void PromptSaveGame(void)
+     bbool saved;
+     if (secretLevelPractice) {
+         word notice = UnfoldTextFrame(7, 7, 32, "Secret level practice",
+-                                     "A / Enter: Continue");
++                                     PlatformMenuText("Enter: Continue", "Tap Select.", "A: Continue", "Cross: Continue", "B: Continue"));
+         DrawTextLine(notice, 10, "Saving disabled in this run.");
+         WaitSpinner(notice + 27, 11);
+         return;
+     }
+-    word x = UnfoldTextFrame(8, 10, 28, "Save a game.", TOUCH_MENU_TEXT("Press ESC to quit.", "Select or Back."));
++    word x = UnfoldTextFrame(8, 10, 28, "Save a game.", PlatformMenuText("Esc: Back", "Select or Back.", "Select: OK / Back", "A: OK B: Back", "Cross / Circle"));
+ 
+     DrawTextLine(x, 11, " What game number (1-9)?");
+     DrawTextLine(x, 13, " NOTE: Game is saved at");
+@@ -10287,10 +10287,10 @@ static void PromptSaveGame(void)
+         playerHealthCells = tmpbars;
+ 
+         x = UnfoldTextFrame(7, 4, 20,
+-            saved ? "Game Saved." : "Couldn't save game.", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++            saved ? "Game Saved." : "Couldn't save game.", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+         WaitSpinner(x + 17, 9);
+     } else {
+-        x = UnfoldTextFrame(11, 4, 28, "Invalid game number!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++        x = UnfoldTextFrame(11, 4, 28, "Invalid game number!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+         WaitSpinner(x + 25, 13);
+     }
+ }
+@@ -10380,7 +10380,7 @@ static bbool ShowSecretLevelSelector(void)
+         if (warpLevels[i] == levelNum) selection = i;
+ 
+     x = UnfoldTextFrame(2, 15, 30, "Secret Level Select",
+-                       "A/Enter: Play  B/Esc: Back");
++                       PlatformMenuText("Enter: Play Esc: Back", "Select: Play Back: Back", "A: Play B: Back", "Cross: Play Circle: Back", "B: Play A: Back"));
+     for (i = 0; i < WARP_LEVEL_COUNT; ++i) {
+         char label[20];
+         if (i >= SECRET_REGULAR_COUNT)
+@@ -10646,7 +10646,7 @@ if the game should continue, restart on a different level, or exit.
+ static byte ShowHelpMenu(void)
+ {
+     PlatformSetLevelSelectMenuOpen(true);
+-    word x = UnfoldTextFrame(2, 12, 22, "HELP MENU", TOUCH_MENU_TEXT("Press ESC to quit.", "Select or Back."));
++    word x = UnfoldTextFrame(2, 12, 22, "HELP MENU", PlatformMenuText("Esc: Back", "Select or Back.", "Select: OK / Back", "A: OK B: Back", "Cross / Circle"));
+     static const byte menu_keys[] = {
+         SCANCODE_S, SCANCODE_R, SCANCODE_H, SCANCODE_G, SCANCODE_V, SCANCODE_Q
+     };
+@@ -11077,7 +11077,7 @@ static void NextLevel(void)
+     case 19:
+     case 23:
+     case 27:
+-        ShowSectionIntermission("Bonus Level Completed!!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++        ShowSectionIntermission("Bonus Level Completed!!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+         /* FALL THROUGH */
+ 
+     case 0:  /* First levels in each section... */
+@@ -11097,7 +11097,7 @@ static void NextLevel(void)
+     case 17:
+     case 21:
+     case 25:
+-        ShowSectionIntermission("Section Completed!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++        ShowSectionIntermission("Section Completed!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+ 
+         if (stars > 24) {
+             /* Fade/clear not strictly needed */
+diff --git a/game2.c b/game2.c
+index a9c609c..9559ad4 100644
+--- a/game2.c
++++ b/game2.c
+@@ -1096,7 +1096,7 @@ static void ShowJoystickConfiguration(word stick_num)
+     byte scancode = SCANCODE_NULL;
+     JoystickState state;
+ 
+-    xframe = UnfoldTextFrame(3, 16, 30, "Joystick Config.", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    xframe = UnfoldTextFrame(3, 16, 30, "Joystick Config.", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+ 
+     /* Wait for all keys to be released */
+     while ((lastScancode & 0x80) == 0)
+@@ -1369,7 +1369,7 @@ void ShowHighScoreTable(void)
+     for (;;) {
+         byte scancode;
+         word i;
+-        word x = UnfoldTextFrame(2, 17, 30, "Hall of Fame", TOUCH_MENU_TEXT("any other key to exit.", "Tap Back to exit."));
++        word x = UnfoldTextFrame(2, 17, 30, "Hall of Fame", PlatformMenuText("Any other key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
+ 
+         for (i = 0; i < 10; i++) {
+             /* _1. ___1234 NAME */
+@@ -1378,7 +1378,7 @@ void ShowHighScoreTable(void)
+             DrawNumberFlushRight(x + 11, i + 5, highScoreValues[i]);
+             DrawTextLine(x + 13, i + 5, highScoreNames[i]);
+         }
+-        DrawTextLine(x + 3, 16, TOUCH_MENU_TEXT("Press 'F10' to erase or", ""));
++        DrawTextLine(x + 3, 16, PlatformMenuText("Press 'F10' to erase or", "", "", "", ""));
+ 
+         if (!isInGame) {
+             FadeIn();
+@@ -1440,6 +1440,46 @@ static void ReadHighScoreName(word x, word y, char *dest, word max_length)
+ }
+ #endif
+ 
++/* Controller-only name entry for platforms without an on-screen keyboard. */
++#if !defined(__ANDROID__) && !defined(COSMO_VITA_APP)
++static void ReadPadScoreName(word x, word y, char *dest, word max_length)
++{
++    static const char alphabet[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
++    word pos = 0;
++    word i;
++    if (!max_length) { dest[0] = '\0'; return; }
++    for (i = 0; i < max_length; ++i) dest[i] = ' ';
++    dest[0] = 'A';
++    dest[max_length] = '\0';
++    for (;;) {
++        byte key;
++        const char *letter;
++        word index;
++        DrawTextLine(x + 1, y, dest);
++        key = WaitSpinner(x + pos + 1, y + 1);
++        if (key == SCANCODE_ESC) { dest[0] = '\0'; return; }
++        if (key == SCANCODE_SPACE || key == SCANCODE_ENTER) {
++            while (max_length && dest[max_length - 1] == ' ') dest[--max_length] = '\0';
++            return;
++        }
++        if (key == scancodeWest || key == SCANCODE_KP_4) {
++            if (pos) --pos;
++        } else if (key == scancodeEast || key == SCANCODE_KP_6) {
++            if (pos + 1 < max_length) ++pos;
++        } else if (key == scancodeNorth || key == SCANCODE_KP_8 ||
++                   key == scancodeSouth || key == SCANCODE_KP_2) {
++            letter = strchr(alphabet, dest[pos]);
++            index = letter ? (word)(letter - alphabet) : 0;
++            if (key == scancodeNorth || key == SCANCODE_KP_8)
++                index = (index + 1) % (sizeof alphabet - 1);
++            else
++                index = (index + sizeof alphabet - 2) % (sizeof alphabet - 1);
++            dest[pos] = alphabet[index];
++        }
++    }
++}
++#endif
++
+ void CheckHighScoreAndShow(void)
+ {
+     int i;
+@@ -1470,7 +1510,8 @@ void CheckHighScoreAndShow(void)
+ #ifdef __ANDROID__
+         x = UnfoldTextFrame(5, 7, 36, "You made it into the hall of fame!", "Enter to save. Back to cancel.");
+ #else
+-        x = UnfoldTextFrame(5, 7, 36, "You made it into the hall of fame!", "Press ESC to quit.");
++        x = UnfoldTextFrame(5, 7, 36, "You made it into the hall of fame!",
++            PlatformMenuText("Press ESC to quit.", "Tap Back to cancel.", "D-pad: Name A: OK B: Cancel", "D-pad: Name Cross: OK Circle: Back", "D-pad: Name B: OK A: Cancel"));
+ #endif
+         DrawTextLine(x, 8, "Enter your name:");
+         FadeIn();
+@@ -1483,7 +1524,10 @@ void CheckHighScoreAndShow(void)
+ #ifdef __ANDROID__
+         ReadHighScoreName(x + 16, 8, highScoreNames[i], sizeof(HighScoreName) - 2);
+ #else
+-        ReadAndEchoText(x + 16, 8, highScoreNames[i], sizeof(HighScoreName) - 2);
++        if (PlatformMenuInputMode() >= 2)
++            ReadPadScoreName(x + 16, 8, highScoreNames[i], sizeof(HighScoreName) - 2);
++        else
++            ReadAndEchoText(x + 16, 8, highScoreNames[i], sizeof(HighScoreName) - 2);
+ #endif
+ 
+         break;
+@@ -1644,7 +1688,7 @@ void ShowOrderingInformation(void)
+     ClearScreen();
+ 
+ #ifdef SHAREWARE
+-    x = UnfoldTextFrame(0, 24, 38, "Ordering Information", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(0, 24, 38, "Ordering Information", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 2,  "  \xFE""223000                              \xFE""223000");
+     DrawTextLine(x, 4,  "      COSMO'S COSMIC ADVENTURE");
+     DrawTextLine(x, 5,  "    consists of three adventures.");
+@@ -1666,7 +1710,7 @@ void ShowOrderingInformation(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "Ordering Information", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "Ordering Information", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 4,  "       Order now and receive:");
+     DrawTextLine(x, 6,  "   * All three exciting adventures");
+     DrawTextLine(x, 7,  "   * The hints and tricks sheet");
+@@ -1685,7 +1729,7 @@ void ShowOrderingInformation(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "Ordering Information", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "Ordering Information", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 4,  "      Please specify disk size:");
+     DrawTextLine(x, 5,  "           5.25\"  or  3.5\"");
+     DrawTextLine(x, 7,  "     To order send $35, plus $4");
+@@ -1704,7 +1748,7 @@ void ShowOrderingInformation(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(4, 15, 38, "USE YOUR FAX MACHINE TO ORDER!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(4, 15, 38, "USE YOUR FAX MACHINE TO ORDER!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 7,  "  You can now use your FAX machine");
+     DrawTextLine(x, 8,  "   to order your favorite Apogee");
+     DrawTextLine(x, 9,  "     games quickly and easily.");
+@@ -1718,7 +1762,7 @@ void ShowOrderingInformation(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 20, 38, "About Apogee Software", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 2;
++    x = UnfoldTextFrame(1, 20, 38, "About Apogee Software", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 2;
+     DrawTextLine(x, 4,  "Our goal is to establish Apogee");
+     DrawTextLine(x, 5,  "  as the leader in commercial");
+     DrawTextLine(x, 6,  " quality shareware games. With");
+@@ -1733,7 +1777,7 @@ void ShowOrderingInformation(void)
+     FadeInCustom(1);
+     WaitSpinner(x + 33, 19);
+ #else
+-    x = UnfoldTextFrame(0, 24, 38, "Ordering Information", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(0, 24, 38, "Ordering Information", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x,  4, "      COSMO'S COSMIC ADVENTURE");
+     DrawTextLine(x,  6, "  This game IS commercial software.");
+     DrawTextLine(x,  8, "    This episode of Cosmo is NOT");
+@@ -1763,7 +1807,7 @@ void ShowCongratulations(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(0, 23, 38, "CONGRATULATIONS!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 2;
++    x = UnfoldTextFrame(0, 23, 38, "CONGRATULATIONS!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 2;
+     DrawTextLine(x, 3,  "You saved Cosmo's parents and");
+     DrawTextLine(x, 4,  "landed at Disney World for the");
+     DrawTextLine(x, 5,  "best birthday of your life.");
+@@ -1812,7 +1856,7 @@ void ShowStory(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 23, 38, "STORY", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 23, 38, "STORY", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 1,  8,  "\xFB""000");
+     DrawTextLine(x + 1,  20, "\xFB""002");
+     DrawTextLine(x + 16, 5,  "Tomorrow is Cosmo's");
+@@ -1829,7 +1873,7 @@ void ShowStory(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 23, 38, "STORY", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 23, 38, "STORY", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 3,  12, "\xFB""003");
+     DrawTextLine(x + 25, 12, "\xFB""004");
+     DrawTextLine(x + 3,  5,  "Suddenly a blazing comet zooms");
+@@ -1843,7 +1887,7 @@ void ShowStory(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 23, 38, "STORY", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 23, 38, "STORY", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 2,  7,  "\xFB""005");
+     DrawTextLine(x + 25, 20, "\xFB""006");
+     DrawTextLine(x + 15, 7,  "The comet slams into");
+@@ -1858,7 +1902,7 @@ void ShowStory(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 23, 38, "STORY", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 23, 38, "STORY", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 17, 9,  "\xFB""007");
+     DrawTextLine(x + 1,  20, "\xFB""008");
+     DrawTextLine(x + 2,  5,  "While Cosmo's");
+@@ -1873,7 +1917,7 @@ void ShowStory(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 23, 38, "STORY", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 23, 38, "STORY", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 3,  15, "\xFB""009");
+     DrawTextLine(x + 6,  7,  "Returning an hour later,");
+     DrawTextLine(x + 17, 11, "Cosmo cannot find");
+@@ -1886,7 +1930,7 @@ void ShowStory(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 23, 38, "STORY", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 23, 38, "STORY", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 21, 19, "\xFB""010");
+     DrawTextLine(x + 2,  5,  "...oh no!  Has his");
+     DrawTextLine(x + 2,  7,  "family been taken");
+@@ -1977,6 +2021,7 @@ horizontally. The typed scancode is written into `target_var` and *false* is
+ returned. If the user cancels by pressing Esc, *true* is returned with no change
+ to the target variable.
+ */
++#ifndef COSMO_NO_KEYBOARD_MENU
+ static bbool PromptKeyBind(byte *target_var, word x, char *message)
+ {
+     byte scancode;
+@@ -1991,6 +2036,7 @@ static bbool PromptKeyBind(byte *target_var, word x, char *message)
+ 
+     return false;
+ }
++#endif
+ 
+ enum { SETTINGS_TOP = 3, SETTINGS_HEIGHT = 15, SETTINGS_WIDTH = 36 };
+ #define SETTINGS_LEFT (20 - SETTINGS_WIDTH / 2)
+@@ -1998,6 +2044,7 @@ enum { SETTINGS_TOP = 3, SETTINGS_HEIGHT = 15, SETTINGS_WIDTH = 36 };
+ /*
+ Let the player browse the six keyboard bindings and choose a key to change.
+ */
++#ifndef COSMO_NO_KEYBOARD_MENU
+ static void ShowKeyboardConfiguration(void)
+ {
+     static char *const labels[] = {"Up", "Down", "Left", "Right", "Jump", "Bomb"};
+@@ -2007,7 +2054,7 @@ static void ShowKeyboardConfiguration(void)
+     };
+     byte selection = 0;
+     word x = DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                           "Keyboard Mapping", TOUCH_MENU_TEXT("Esc or B to go back", "Tap Back to exit"), true);
++                           "Keyboard Mapping", PlatformMenuText("Esc: Back", "Tap Back to exit", "B: Back", "Circle: Back", "A: Back"), true);
+ 
+     for (;;) {
+         byte scancode;
+@@ -2020,7 +2067,7 @@ static void ShowKeyboardConfiguration(void)
+             DrawTextLine(x + 2, 6 + i, label);
+             DrawTextLine(x + 19, 6 + i, keyNames[*keys[i]]);
+         }
+-        DrawTextLine(x + 2, 15, TOUCH_MENU_TEXT("Enter, A or 1-6 to change", "Tap Select to change"));
++        DrawTextLine(x + 2, 15, PlatformMenuText("Enter or 1-6 to change", "Tap Select to change", "A: Change", "Cross: Change", "B: Change"));
+         scancode = WaitSpinner(x + 30, 14);
+         if (scancode == SCANCODE_ESC) return;
+ 
+@@ -2042,9 +2089,10 @@ static void ShowKeyboardConfiguration(void)
+             continue;
+         }
+         DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                      "Keyboard Mapping", TOUCH_MENU_TEXT("Esc or B to go back", "Tap Back to exit"), true);
++                      "Keyboard Mapping", PlatformMenuText("Esc: Back", "Tap Back to exit", "B: Back", "Circle: Back", "A: Back"), true);
+     }
+ }
++#endif
+ 
+ /*
+ Make a copy of backdrop `src` with all pixels shifted up by 4, with wrap-around.
+@@ -2283,7 +2331,7 @@ void ShowHintsAndKeys(word top)
+     word x;
+     word y = top - 1;
+ 
+-    x = UnfoldTextFrame(top, 18, 38, "Cosmic Hints", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(top, 18, 38, "Cosmic Hints", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, y + 4,  " * Usually jumping in the paths of");
+     DrawTextLine(x, y + 5,  "   bonus objects will lead you in");
+     DrawTextLine(x, y + 6,  "   the right direction.");
+@@ -2297,8 +2345,7 @@ void ShowHintsAndKeys(word top)
+     DrawTextLine(x, y + 16, "   yourself into the wall again.");
+     WaitSpinner(x + 35, y + 17);
+ 
+-#ifdef COSMO_TOUCH_PREVIEW
+-    if (PlatformTouchControlsEnabled()) {
++    if (PlatformMenuInputMode() == 1) {
+         x = UnfoldTextFrame(4, 12, 36, "Touch Controls", "Tap Select or Back.");
+         DrawTextLine(x + 1, 7, "Left and Right move Cosmo.");
+         DrawTextLine(x + 1, 8, "Up and Down look or climb.");
+@@ -2309,7 +2356,17 @@ void ShowHintsAndKeys(word top)
+         WaitSpinner(x + 32, 14);
+         return;
+     }
+-#endif
++    if (PlatformMenuInputMode() >= 2) {
++        x = UnfoldTextFrame(4, 12, 36, "Controller Controls", PlatformMenuText("Press any key.", "Tap Back.", "A or B: Back", "Cross or Circle: Back", "B or A: Back"));
++        DrawTextLine(x + 1, 7, "D-pad or stick moves Cosmo.");
++        DrawTextLine(x + 1, 8, "Up and Down look or climb.");
++        DrawTextLine(x + 1, 9, PlatformMenuText("A jumps.", "Tap Jump.", "A jumps.", "Cross jumps.", "B jumps."));
++        DrawTextLine(x + 1, 10, PlatformMenuText("B drops a bomb.", "Tap Bomb.", "B drops a bomb.", "Circle drops a bomb.", "A drops a bomb."));
++        DrawTextLine(x + 1, 11, "Start opens the game menu.");
++        DrawTextLine(x + 1, 12, PlatformMenuText("Enter / Esc in menus.", "Select / Back in menus.", "A / B in menus.", "Cross / Circle in menus.", "B / A in menus."));
++        WaitSpinner(x + 32, 14);
++        return;
++    }
+ 
+     x = UnfoldTextFrame(top, 18, 38, "Key Definition Screen", "");
+     DrawTextLine(x,      y + 4,  "                     Look");
+@@ -2331,7 +2388,7 @@ void ShowHintsAndKeys(word top)
+     DrawTextLine(x + 8,  y + 15, keyNames[scancodeBomb]);
+     WaitSpinner(x + 35, y + 17);
+ 
+-    x = UnfoldTextFrame(4, 11, 34, "During the game, you can...", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(4, 11, 34, "During the game, you can...", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 7,  " Press 'P' to PAUSE GAME");
+     DrawTextLine(x, 8,  " Press 'ESC' or 'Q' to QUIT game");
+     DrawTextLine(x, 9,  " Press 'S' to toggle SOUND");
+@@ -2360,7 +2417,7 @@ void ShowInstructions(void)
+ page1:
+     FadeOutCustom(1);
+ 
+-    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page One of Five", "Press PgDn for next.  ESC to Exit.");
++    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page One of Five", PlatformMenuText("PgDn: Next Esc: Back", "Down: Next. Back.", "Down: Next B: Back", "Down: Next Circle: Back", "Down: Next A: Back"));
+     DrawTextLine(x, 4,  " OBJECT OF GAME:");
+     DrawTextLine(x, 6,  " On a strange and dangerous planet,");
+     DrawTextLine(x, 8,  " Cosmo must find and rescue his");
+@@ -2380,7 +2437,7 @@ page1:
+ page2:
+     FadeOutCustom(1);
+ 
+-    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Two of Five", TOUCH_MENU_TEXT("Press PgUp or PgDn.  Esc to Exit.", "Up/Down to turn pages. Back."));
++    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Two of Five", PlatformMenuText("PgUp/PgDn: Pages Esc: Back", "Up/Down to turn pages. Back.", "Up/Down: Pages B: Back", "Up/Down: Pages Circle: Back", "Up/Down: Pages A: Back"));
+     DrawTextLine(x, 4,  " Cosmo has a very special ability:");
+     DrawTextLine(x, 6,  " He can use his suction hands to");
+     DrawTextLine(x, 8,  " climb up walls.");
+@@ -2397,7 +2454,7 @@ page2:
+ page3:
+     FadeOutCustom(1);
+ 
+-    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Three of Five", TOUCH_MENU_TEXT("Press PgUp or PgDn.  Esc to Exit.", "Up/Down to turn pages. Back."));
++    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Three of Five", PlatformMenuText("PgUp/PgDn: Pages Esc: Back", "Up/Down to turn pages. Back.", "Up/Down: Pages B: Back", "Up/Down: Pages Circle: Back", "Up/Down: Pages A: Back"));
+     DrawTextLine(x,     4,  " Cosmo can jump onto attacking");
+     DrawTextLine(x,     6,  " creatures without being harmed.");
+     DrawTextLine(x,     8,  " This is also Cosmo's way of");
+@@ -2415,13 +2472,13 @@ page3:
+ page4:
+     FadeOutCustom(1);
+ 
+-    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Four of Five", TOUCH_MENU_TEXT("Press PgUp or PgDn.  Esc to Exit.", "Up/Down to turn pages. Back."));
+-    DrawTextLine(x,     5,  " Use the up and down arrow keys to");
++    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Four of Five", PlatformMenuText("PgUp/PgDn: Pages Esc: Back", "Up/Down to turn pages. Back.", "Up/Down: Pages B: Back", "Up/Down: Pages Circle: Back", "Up/Down: Pages A: Back"));
++    DrawTextLine(x,     5,  PlatformMenuText(" Use the up and down arrow keys to", " Tap Up or Down on the D-pad to", " Use Up and Down on the D-pad to", " Use Up and Down on the D-pad to", " Use Up and Down on the D-pad to"));
+     DrawTextLine(x,     7,  " make Cosmo look up and down,");
+     DrawTextLine(x,     9,  " enabling him to see areas that");
+     DrawTextLine(x,     11, " might be off the screen.");
+     DrawTextLine(x + 4, 18, "   \xFD""028                  \xFD""029");
+-    DrawTextLine(x,     19, "      Up Key           Down Key");
++    DrawTextLine(x,     19, PlatformMenuText("      Up Key           Down Key", "      Up               Down", "      D-pad Up         Down", "      D-pad Up         Down", "      D-pad Up         Down"));
+     FadeInCustom(1);
+ 
+     scancode = WaitSpinner(x + 35, 22);
+@@ -2430,7 +2487,7 @@ page4:
+ 
+     FadeOutCustom(1);
+ 
+-    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Five of Five", TOUCH_MENU_TEXT("Press PgUp.  Esc to Exit.", "Up for previous page. Back."));
++    x = UnfoldTextFrame(0, 24, 38, "Instructions  Page Five of Five", PlatformMenuText("PgUp: Previous Esc: Back", "Up for previous page. Back.", "Up: Previous B: Back", "Up: Previous Circle: Back", "Up: Previous A: Back"));
+     DrawTextLine(x, 5,  " In Cosmo's Cosmic Adventure, it's");
+     DrawTextLine(x, 7,  " up to you to discover the use of");
+     DrawTextLine(x, 9,  " all the neat and strange objects");
+@@ -2462,7 +2519,7 @@ void ShowPublisherBBS(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "THE OFFICIAL APOGEE BBS", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 3;
++    x = UnfoldTextFrame(1, 22, 38, "THE OFFICIAL APOGEE BBS", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 3;
+     DrawTextLine(x, 3,  "    -----------------------");
+     DrawTextLine(x, 5,  "The SOFTWARE CREATIONS BBS is");
+     DrawTextLine(x, 6,  " the home BBS for the latest");
+@@ -2481,7 +2538,7 @@ void ShowPublisherBBS(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(0, 25, 40, "APOGEE ON AMERICA ONLINE! ", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(0, 25, 40, "APOGEE ON AMERICA ONLINE! ", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 2,  "      -------------------------");
+     DrawTextLine(x, 4,  "   America Online (AOL) is host of");
+     DrawTextLine(x, 5,  " the Apogee Forum, where you can get");
+@@ -2513,7 +2570,7 @@ void ShowForeignOrders(void)
+     FadeOut();
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 19, 38, "FOREIGN CUSTOMERS", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 2;
++    x = UnfoldTextFrame(1, 19, 38, "FOREIGN CUSTOMERS", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 2;
+     DrawTextLine(x, 3,  "        -----------------");
+     DrawTextLine(x, 5,  " The following screens list our");
+     DrawTextLine(x, 6,  "   dealers outside the United");
+@@ -2531,7 +2588,7 @@ void ShowForeignOrders(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 19, 38, "AUSTRALIAN CUSTOMERS", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 3;
++    x = UnfoldTextFrame(1, 19, 38, "AUSTRALIAN CUSTOMERS", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 3;
+     DrawTextLine(x, 4,  "PRICE: $45 + $5 shipping.");
+     DrawTextLine(x, 6,  "BudgetWare");
+     DrawTextLine(x, 7,  "P.O. Box 496");
+@@ -2548,7 +2605,7 @@ void ShowForeignOrders(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 20, 38, "CANADIAN CUSTOMERS", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 3;
++    x = UnfoldTextFrame(1, 20, 38, "CANADIAN CUSTOMERS", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 3;
+     DrawTextLine(x, 4,  "PRICE: $42 Canadian.       \xFE""146000");
+     DrawTextLine(x, 6,  "Distant Markets");
+     DrawTextLine(x, 7,  "Box 1149");
+@@ -2566,7 +2623,7 @@ void ShowForeignOrders(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 20, 38, "GERMAN CUSTOMERS", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 3;
++    x = UnfoldTextFrame(1, 20, 38, "GERMAN CUSTOMERS", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 3;
+     DrawTextLine(x, 4,  "Price: 49,-- DM plus 10,-- DM");
+     DrawTextLine(x, 5,  "Total: 59,-- DM (Deutsche Mark)");
+     DrawTextLine(x, 7,  "CDV-Software");
+@@ -2584,7 +2641,7 @@ void ShowForeignOrders(void)
+     FadeOutCustom(1);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 20, 38, "UNITED KINGDOM CUSTOMERS", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select.")) + 3;
++    x = UnfoldTextFrame(1, 20, 38, "UNITED KINGDOM CUSTOMERS", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B.")) + 3;
+     /* The game font renders the symbol for pound sterling instead of `/`. */
+     DrawTextLine(x, 4,  "Price: /29 + VAT + 2 P&P     \xFE""085000");
+     DrawTextLine(x, 6,  "Precision Software Applications");
+@@ -2649,7 +2706,7 @@ word UnfoldPlayerFrame(void)
+     register word x;
+ 
+ #ifdef HAS_ACT_FROZEN_DN
+-    x = UnfoldTextFrame(2, 8, 34, "", TOUCH_MENU_TEXT("Press a key to continue.", "Tap Select to continue."));
++    x = UnfoldTextFrame(2, 8, 34, "", PlatformMenuText("Press a key to continue.", "Tap Select to continue.", "A: Continue", "Cross: Continue", "B: Continue"));
+     DrawTextLine(x + 29, 7, "\xFD""004");
+ 
+     return x + 1;
+@@ -2670,7 +2727,7 @@ word UnfoldDNFrame(void)
+     register word x;
+ 
+ #ifdef HAS_ACT_FROZEN_DN
+-    x = UnfoldTextFrame(2, 8, 34, "", TOUCH_MENU_TEXT("Press a key to continue.", "Tap Select to continue."));
++    x = UnfoldTextFrame(2, 8, 34, "", PlatformMenuText("Press a key to continue.", "Tap Select to continue.", "A: Continue", "Cross: Continue", "B: Continue"));
+     DrawTextLine(x + 1, 7, "\xFE""221003");
+ 
+     return x + 4;
+@@ -2765,7 +2822,7 @@ void ShowE1CliffhangerMessage(word actor_type)
+ 
+     switch (actor_type) {
+     case ACT_EP1_END_1:
+-        x = UnfoldTextFrame(2, 8, 28, "", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
++        x = UnfoldTextFrame(2, 8, 28, "", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
+         DrawTextLine(x, 4, "\xFC""003 What's happening?  Is ");
+         DrawTextLine(x, 5, "\xFC""003 Cosmo falling to his ");
+         DrawTextLine(x, 6, "\xFC""003 doom?");
+@@ -2773,7 +2830,7 @@ void ShowE1CliffhangerMessage(word actor_type)
+         break;
+ 
+     case ACT_EP1_END_2:
+-        x = UnfoldTextFrame(2, 8, 28, "", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
++        x = UnfoldTextFrame(2, 8, 28, "", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
+         DrawTextLine(x, 4, "\xFC""003 Is there no end to this ");
+         DrawTextLine(x, 5, "\xFC""003 pit?  And what danger ");
+         DrawTextLine(x, 6, "\xFC""003 awaits below?! ");
+@@ -2799,9 +2856,11 @@ is confirmed by pressing Y, or false otherwise.
+ */
+ bbool PromptQuitConfirm(void)
+ {
+-    bbool touch = TOUCH_MENU_TEXT(false, true);
+-    word x = UnfoldTextFrame(11, 4, touch ? 22 : 18, touch ? "Quit the game?" : "Are you sure you", touch ? "Select or Back." : "want to quit? ");
+-    byte scancode = WaitSpinner(x + (touch ? 19 : 14), 13);
++    bbool nonkeyboard = PlatformMenuInputMode() != 0;
++    word x = UnfoldTextFrame(11, 4, nonkeyboard ? 28 : 18,
++        nonkeyboard ? "Quit the game?" : "Are you sure you",
++        PlatformMenuText("want to quit? ", "Select or Back.", "A: Yes B: No", "Cross: Yes Circle: No", "B: Yes A: No"));
++    byte scancode = WaitSpinner(x + (nonkeyboard ? 25 : 14), 13);
+ 
+     if (scancode == SCANCODE_Y || scancode == SCANCODE_SPACE ||
+         scancode == SCANCODE_ENTER) return true;
+@@ -2881,9 +2940,9 @@ static void ShowSoundTest(void)
+ 
+     isSoundEnabled = true;
+ 
+-    x = UnfoldTextFrame(2, 7, 34, "Test Sound", "Press ESC to quit.");
++    x = UnfoldTextFrame(2, 7, 34, "Test Sound", PlatformMenuText("Esc: Back", "Tap Back.", "B: Back", "Circle: Back", "A: Back"));
+     DrawTextLine(x, 4, " Press \x18 or \x19 to change sound #.");
+-    DrawTextLine(x, 5, "   Press Enter to hear sound.");
++    DrawTextLine(x, 5, PlatformMenuText("   Press Enter to hear sound.", "   Tap Select to hear sound.", "   Press A to hear sound.", "   Press Cross to hear sound.", "   Press B to hear sound."));
+ 
+     /* In this function, you'll see SCANCODE_KP_2 and _8 tested. On the PC
+     keyboard, numpad 2 (with Num Lock off) functions as Down, and numpad 8
+@@ -2921,7 +2980,7 @@ resume the game.
+ */
+ void ShowPauseMessage(void)
+ {
+-    word x = UnfoldTextFrame(2, 4, 18, "Game Paused.", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    word x = UnfoldTextFrame(2, 4, 18, "Game Paused.", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     WaitSpinner(x + 15, 4);
+ }
+ 
+@@ -2961,7 +3020,7 @@ Display memory statistics for the game.
+ */
+ void ShowMemoryUsage(void)
+ {
+-    word x = UnfoldTextFrame(2, 8, 30, "- Memory Usage -", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    word x = UnfoldTextFrame(2, 8, 30, "- Memory Usage -", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 6,  4, "Memory free:");
+     DrawTextLine(x + 10, 5, "Take Up:");
+     DrawTextLine(x + 1,  6, "Total Map Memory:  65049");
+@@ -2978,7 +3037,10 @@ int PlatformToggleTouchControls(void);
+ #endif
+ 
+ enum game_setting {
+-    SETTING_KEYBOARD, SETTING_GAMEPAD, SETTING_MUSIC,
++#ifndef COSMO_NO_KEYBOARD_MENU
++    SETTING_KEYBOARD,
++#endif
++    SETTING_GAMEPAD, SETTING_MUSIC,
+     SETTING_SOUND, SETTING_FILTER,
+ #ifdef COSMO_TOUCH_PREVIEW
+     SETTING_TOUCH,
+@@ -2989,30 +3051,46 @@ enum game_setting {
+ static void ShowGamepadControls(void)
+ {
+     word x = DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                           "Gamepad Controls", TOUCH_MENU_TEXT("Esc or B to go back", "Tap Back to exit"), true);
+-
++                           "Gamepad Controls", PlatformMenuText("Esc: Back", "Tap Back to exit", "B: Back", "Circle: Back", "A: Back"), true);
++
++    if (PlatformMenuInputMode() == 1) {
++        DrawTextLine(x + 1, 7, "Touch controls are active.");
++        DrawTextLine(x + 1, 8, "Tap arrows to move or look.");
++        DrawTextLine(x + 1, 9, "Tap Jump or Bomb to act.");
++        DrawTextLine(x + 1, 10, "Tap Pause to open the menu.");
++        DrawTextLine(x + 1, 11, "Connect a pad for its controls.");
++        while (WaitSpinner(x + 30, 14) != SCANCODE_ESC) {}
++        return;
++    }
+     DrawTextLine(x + 1, 7,  "D-pad, Left stick  Move");
+-    DrawTextLine(x + 1, 8,  "A                  Jump or select");
+-    DrawTextLine(x + 1, 9,  "B                  Drop bomb");
++    DrawTextLine(x + 1, 8,  PlatformMenuText("A                  Jump or select", "A                  Jump or select", "A                  Jump or select", "Cross              Jump or select", "B                  Jump or select"));
++    DrawTextLine(x + 1, 9,  PlatformMenuText("B                  Drop bomb", "B                  Drop bomb", "B                  Drop bomb", "Circle             Drop bomb", "A                  Drop bomb"));
+     DrawTextLine(x + 1, 10, "Start              Pause menu");
+-    DrawTextLine(x + 1, 11, "B in settings      Back");
++    DrawTextLine(x + 1, 11, PlatformMenuText("B in menus         Back", "B in menus         Back", "B in menus         Back", "Circle in menus    Back", "A in menus         Back"));
+     while (WaitSpinner(x + 30, 14) != SCANCODE_ESC) {}
+ }
+ 
+ static void DrawGameSettings(word x, byte selection, bbool save_failed)
+ {
+-    static const byte rows[SETTING_COUNT] = {7, 8, 10, 11, 12,
++    static const byte rows[SETTING_COUNT] = {
++#ifndef COSMO_NO_KEYBOARD_MENU
++        7, 8, 10, 11, 12,
++#else
++        7, 9, 10, 11,
++#endif
+ #ifdef COSMO_TOUCH_PREVIEW
+         13,
+ #endif
+     };
+     char value[20];
+ 
+-    char *help = selection <= SETTING_GAMEPAD ? TOUCH_MENU_TEXT("Enter or A opens, Esc or B back", "Tap Select to open or Back")
+-                                                     : TOUCH_MENU_TEXT("Left and Right   Esc or B back", "Left/Right to change. Back");
++    char *help = selection <= SETTING_GAMEPAD ? PlatformMenuText("Enter: Open Esc: Back", "Tap Select to open or Back", "A: Open B: Back", "Cross: Open Circle: Back", "B: Open A: Back")
++                                                     : PlatformMenuText("Left/Right: Change Esc: Back", "Left/Right to change. Back", "Left/Right: Change B: Back", "Left/Right: Change Circle: Back", "Left/Right: Change A: Back");
+     DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+                   "Game Settings", save_failed ? "Could not save setting" : help, true);
++#ifndef COSMO_NO_KEYBOARD_MENU
+     DrawTextLine(x + 2, rows[SETTING_KEYBOARD], "Keyboard Mapping");
++#endif
+     DrawTextLine(x + 2, rows[SETTING_GAMEPAD], "Gamepad Controls");
+     DrawTextLine(x + 2, rows[SETTING_MUSIC], "Music Volume");
+     DrawTextLine(x + 2, rows[SETTING_SOUND], "Sound Volume");
+@@ -3039,7 +3117,12 @@ void ShowGameRedefineMenu(void)
+     PlatformSetGameSettingsOpen(true);
+     word x = UnfoldTextFrame(SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+                              "Game Settings", "");
+-    byte selection = SETTING_KEYBOARD;
++    byte selection =
++#ifdef COSMO_NO_KEYBOARD_MENU
++        SETTING_GAMEPAD;
++#else
++        SETTING_KEYBOARD;
++#endif
+     bbool save_failed = false;
+     DrawGameSettings(x, selection, save_failed);
+ 
+@@ -3052,8 +3135,11 @@ void ShowGameRedefineMenu(void)
+ 
+         if (confirm) {
+             if (selection <= SETTING_GAMEPAD) {
++#ifndef COSMO_NO_KEYBOARD_MENU
+                 if (selection == SETTING_KEYBOARD) ShowKeyboardConfiguration();
+-                else ShowGamepadControls();
++                else
++#endif
++                    ShowGamepadControls();
+                 DrawGameSettings(x, selection, false);
+                 continue;
+             }
+@@ -3220,7 +3306,7 @@ void ShowEnding(void)
+     FadeWhiteCustom(4);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 24, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 24, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 4,  13, "\xFB""016");
+     DrawTextLine(x + 28, 22, "\xFB""017");
+     FadeIn();
+@@ -3252,7 +3338,7 @@ void ShowEnding(void)
+     SelectActivePage(0);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 24, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 24, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 25, 15, "\xFB""021");
+     FadeIn();
+     DrawTextLine(x + 1,  7,  "\xFC""003 Young Cosmo leaps ");
+@@ -3291,7 +3377,7 @@ void ShowEnding(void)
+     SelectActivePage(0);
+     ClearScreen();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 1, 17, "\xFB""018");
+     DrawTextLine(x + 17, 6,  "The creature is");
+     DrawTextLine(x + 17, 7,  "finally defeated");
+@@ -3308,7 +3394,7 @@ void ShowEnding(void)
+ 
+     FadeOut();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 1, 16, "\xFB""019");
+     /* Unbalanced dialog quotes preserved faithfully */
+     DrawTextLine(x + 10, 3,  "\"Hi Cosmo,\" says the blue");
+@@ -3330,7 +3416,7 @@ void ShowEnding(void)
+ 
+     FadeOut();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 27, 14, "\xFB""020");
+     DrawTextLine(x + 2, 7,  "\"Mommy!  Daddy!\"");
+     DrawTextLine(x + 2, 8,  "Cosmo and his parents");
+@@ -3347,7 +3433,7 @@ void ShowEnding(void)
+ 
+     FadeOut();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 27, 19, "\xFB""003");
+     DrawTextLine(x + 1,  10, "\xFB""011");
+     DrawTextLine(x + 12, 6, "After saying goodbye");
+@@ -3359,7 +3445,7 @@ void ShowEnding(void)
+ 
+     FadeOut();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 13, 19, "\xFB""012");
+     DrawTextLine(x + 2, 5, "    ...and arrive just four");
+     DrawTextLine(x + 2, 6, "     galactic hours later!!");
+@@ -3371,7 +3457,7 @@ void ShowEnding(void)
+ 
+     FadeOut();
+ 
+-    x = UnfoldTextFrame(1, 22, 38, "", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(1, 22, 38, "", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 12, 12, "\xFB""013");
+     DrawTextLine(x + 2, 15, "  Disney World has always been");
+     DrawTextLine(x + 2, 16, "    a great place for aliens");
+@@ -3417,14 +3503,14 @@ void ShowHintGlobeMessage(word hint_num)
+ #if EPISODE == 1
+     /* Ep 1 has some considerably longer hints that need a bigger frame */
+     if (hint_num != 0 && hint_num < 15) {
+-        x = UnfoldTextFrame(2, 9, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
+-        DrawTextLine(x, 8, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++        x = UnfoldTextFrame(2, 9, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++        DrawTextLine(x, 8, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+     }
+ 
+     switch (hint_num) {
+     case 0:
+-        x = UnfoldTextFrame(2, 11, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
+-        DrawTextLine(x, 10, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++        x = UnfoldTextFrame(2, 11, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++        DrawTextLine(x, 10, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+         DrawTextLine(x, 5, "\xFC""003 These hint globes will");
+         DrawTextLine(x, 6, "\xFC""003 help you along your");
+         DrawTextLine(x, 7, "\xFC""003 journey.  Press the up");
+@@ -3496,9 +3582,9 @@ void ShowHintGlobeMessage(word hint_num)
+         break;
+ 
+     case 15:
+-        x = UnfoldTextFrame(2, 11, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
++        x = UnfoldTextFrame(2, 11, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
+         DrawTextLine(x + 22, 8, "\xFE""083000");
+-        DrawTextLine(x, 10, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++        DrawTextLine(x, 10, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+         DrawTextLine(x, 5, "\xFC""003  The Clam Plants won't");
+         DrawTextLine(x, 6, "\xFC""003  hurt you if their");
+         DrawTextLine(x, 7, "\xFC""003  mouths are closed.");
+@@ -3506,8 +3592,8 @@ void ShowHintGlobeMessage(word hint_num)
+         break;
+ 
+     case 16:
+-        x = UnfoldTextFrame(2, 10, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
+-        DrawTextLine(x, 9, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++        x = UnfoldTextFrame(2, 10, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++        DrawTextLine(x, 9, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+         DrawTextLine(x + 23, 7, "\xFE""001002");
+         DrawTextLine(x, 5, "\xFC""003  Collect the STARS to");
+         DrawTextLine(x, 6, "\xFC""003  advance to BONUS");
+@@ -3516,8 +3602,8 @@ void ShowHintGlobeMessage(word hint_num)
+         break;
+ 
+     case 17:
+-        x = UnfoldTextFrame(2, 10, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
+-        DrawTextLine(x, 9, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++        x = UnfoldTextFrame(2, 10, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++        DrawTextLine(x, 9, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+         DrawTextLine(x, 5, "\xFC""003  Some creatures require");
+         DrawTextLine(x, 6, "\xFC""003  more than one pounce");
+         DrawTextLine(x, 7, "\xFC""003  to defeat!");
+@@ -3525,9 +3611,9 @@ void ShowHintGlobeMessage(word hint_num)
+         break;
+ 
+     case 18:
+-        x = UnfoldTextFrame(2, 9, 30, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
++        x = UnfoldTextFrame(2, 9, 30, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
+         DrawTextLine(x + 25, 8, "\xFD""032");
+-        DrawTextLine(x, 8, TOUCH_MENU_TEXT("  Press SPACE to hurry or", "  Tap Select to hurry or"));
++        DrawTextLine(x, 8, PlatformMenuText("  Press SPACE to hurry or", "  Tap Select to hurry or", "  Press A to hurry or", "  Press Cross to hurry or", "  Press B to hurry or"));
+         /* Incorrect possessive form preserved faithfully */
+         DrawTextLine(x, 5, "\xFC""003 Cosmo can climb wall's");
+         DrawTextLine(x, 6, "\xFC""003 with his suction hands.");
+@@ -3539,8 +3625,8 @@ void ShowHintGlobeMessage(word hint_num)
+         WaitSpinner(x + 25, 9);
+     }
+ #elif EPISODE == 2
+-    x = UnfoldTextFrame(2, 9, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
+-    DrawTextLine(x, 8, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++    x = UnfoldTextFrame(2, 9, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++    DrawTextLine(x, 8, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+ 
+     switch (hint_num) {
+     case 0:
+@@ -3581,8 +3667,8 @@ void ShowHintGlobeMessage(word hint_num)
+ 
+     WaitSpinner(x + 25, 9);
+ #elif EPISODE == 3
+-    x = UnfoldTextFrame(2, 9, 28, "COSMIC HINT!", TOUCH_MENU_TEXT("Press any key to exit.", "Tap Back to exit."));
+-    DrawTextLine(x, 8, TOUCH_MENU_TEXT(" Press SPACE to hurry or", " Tap Select to hurry or"));
++    x = UnfoldTextFrame(2, 9, 28, "COSMIC HINT!", PlatformMenuText("Press any key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++    DrawTextLine(x, 8, PlatformMenuText(" Press SPACE to hurry or", " Tap Select to hurry or", " Press A to hurry or", " Press Cross to hurry or", " Press B to hurry or"));
+ 
+     switch (hint_num) {
+     case 0:
+@@ -3627,7 +3713,7 @@ Display a text frame informing the player that they have cheated.
+ */
+ void ShowCheatMessage(void)
+ {
+-    word x = UnfoldTextFrame(3, 9, 32, "You are now cheating!", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    word x = UnfoldTextFrame(3, 9, 32, "You are now cheating!", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x, 6, "  You have been awarded full");
+     DrawTextLine(x, 7, " health and maximum amount of");
+     DrawTextLine(x, 8, "            bombs!");
+@@ -3776,7 +3862,7 @@ void DrawMainMenu(byte selected_option)
+         14, 15, 16, 17, 19
+ #endif
+     };
+-    word x = UnfoldTextFrame(2, 20 + YSHIFT, 20, "MAIN MENU", "");
++    word x = UnfoldTextFrame(2, 20 + YSHIFT, 20, "MAIN MENU", PlatformMenuText("Enter / Esc", "Select / Back", "A / B", "Cross / Circle", "B / A"));
+     DrawTextLine(x, 5,           " Begin New Game");
+     DrawTextLine(x, 6,           " Restore A Game");
+     DrawTextLine(x, 7,           " Story");
+@@ -3863,7 +3949,7 @@ void ShowPounceHint(void)
+     WaitHard(60);
+     WaitSpinner(x + 19, 5);
+ 
+-    x = UnfoldTextFrame(2, 13, 20, "Like this...", TOUCH_MENU_TEXT("Press ANY key.", "Tap Select."));
++    x = UnfoldTextFrame(2, 13, 20, "Like this...", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
+     DrawTextLine(x + 5, 9,  "   \xFD""036");
+     DrawTextLine(x + 5, 11, "   \xFE""118000");
+     WaitHard(60);
+diff --git a/glue.h b/glue.h
+index 4325cd0..891b594 100644
+--- a/glue.h
++++ b/glue.h
+@@ -220,6 +220,12 @@ int PlatformTakeLevelSelectRequest(void);
+ void PlatformSetAudioVolumes(int sound_percent, int music_percent);
+ void PlatformSetCameraPosition(word scroll_x, word scroll_y, int backdrop_x, int backdrop_y, word frame_ticks);
+ void PlatformSetMotionInterpolationPaused(int paused);
++/* 0 keyboard, 1 touch, 2 Xbox-style, 3 PlayStation, 4 Nintendo-style. */
++int PlatformMenuInputMode(void);
++char *PlatformMenuText(char *keyboard, char *touch, char *pad, char *ps, char *nintendo);
++#if defined(__ANDROID__) || defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
++#define COSMO_NO_KEYBOARD_MENU 1
++#endif
+ const char *PlatformDisplayFilterName(void);
+ int PlatformStepDisplayFilter(int direction);
+ #ifdef COSMO_TOUCH_PREVIEW

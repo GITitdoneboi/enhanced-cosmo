@@ -1,0 +1,8 @@
+{
+  "id": "level-results",
+  "name": "Level Results",
+  "version": "1.0.0",
+  "description": "Show collectible and enemy completion screens, container counts, and personal bests after each level.",
+  "enabled": true,
+  "levelResults": true
+}

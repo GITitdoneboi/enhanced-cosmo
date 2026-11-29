@@ -67,7 +67,7 @@
 
          An example Java class can be found in README-android.md
     -->
-    <application android:label="@string/app_name"
+    <application android:label="${cosmoAppLabel}"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
@@ -77,7 +77,7 @@
 
         <activity android:name="org.libsdl.app.CosmoActivity"
             android:screenOrientation="${cosmoScreenOrientation}"
-            android:label="@string/app_name"
+            android:label="${cosmoAppLabel}"
             android:alwaysRetainTaskState="true"
             android:launchMode="singleTop"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"

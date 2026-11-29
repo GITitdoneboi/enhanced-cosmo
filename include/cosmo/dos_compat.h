@@ -55,6 +55,14 @@ void RestoreInterruptFlag(unsigned long saved);
  */
 void PlatformDelayMicroseconds(unsigned microseconds);
 
+/* Real DOS spun in these waits. PSP shares one CPU with video and audio. */
+#ifdef COSMO_PSP_APP
+void cosmo_psp_idle(void);
+#define COSMO_IDLE_WAIT() cosmo_psp_idle()
+#else
+#define COSMO_IDLE_WAIT() ((void)0)
+#endif
+
 /* Called when the game flips display pages; drives presentation. */
 void platform_page_flipped(void);
 

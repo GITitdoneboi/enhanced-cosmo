@@ -1,0 +1,160 @@
+diff --git a/game1.c b/game1.c
+--- a/game1.c
++++ b/game1.c
+@@ -10209,7 +10209,7 @@
+ static byte PromptRestoreGame(void)
+ {
+     byte scancode;
+-    word x = UnfoldTextFrame(11, 7, 28, "Restore a game.", PlatformMenuText("Esc: Back", "Select or Back.", "Select: OK / Back", "A: OK B: Back", "Cross / Circle"));
++    word x = UnfoldTextFrame(11, 7, 28, "Restore a game.", "");
+ 
+     DrawTextLine(x, 14, " What game number (1-9)?");
+     scancode = PromptGameSlot(x + 24, 14);
+@@ -10255,7 +10255,7 @@
+         WaitSpinner(notice + 27, 11);
+         return;
+     }
+-    word x = UnfoldTextFrame(8, 10, 28, "Save a game.", PlatformMenuText("Esc: Back", "Select or Back.", "Select: OK / Back", "A: OK B: Back", "Cross / Circle"));
++    word x = UnfoldTextFrame(8, 10, 28, "Save a game.", "");
+ 
+     DrawTextLine(x, 11, " What game number (1-9)?");
+     DrawTextLine(x, 13, " NOTE: Game is saved at");
+@@ -10380,7 +10380,7 @@
+         if (warpLevels[i] == levelNum) selection = i;
+ 
+     x = UnfoldTextFrame(2, 15, 30, "Secret Level Select",
+-                       PlatformMenuText("Enter: Play Esc: Back", "Select: Play Back: Back", "A: Play B: Back", "Cross: Play Circle: Back", "B: Play A: Back"));
++                       "");
+     for (i = 0; i < WARP_LEVEL_COUNT; ++i) {
+         char label[20];
+         if (i >= SECRET_REGULAR_COUNT)
+@@ -10646,7 +10646,7 @@
+ static byte ShowHelpMenu(void)
+ {
+     PlatformSetLevelSelectMenuOpen(true);
+-    word x = UnfoldTextFrame(2, 12, 22, "HELP MENU", PlatformMenuText("Esc: Back", "Select or Back.", "Select: OK / Back", "A: OK B: Back", "Cross / Circle"));
++    word x = UnfoldTextFrame(2, 12, 22, "HELP MENU", "");
+     static const byte menu_keys[] = {
+         SCANCODE_S, SCANCODE_R, SCANCODE_H, SCANCODE_G, SCANCODE_V, SCANCODE_Q
+     };
+diff --git a/game2.c b/game2.c
+--- a/game2.c
++++ b/game2.c
+@@ -1096,7 +1096,7 @@
+     byte scancode = SCANCODE_NULL;
+     JoystickState state;
+ 
+-    xframe = UnfoldTextFrame(3, 16, 30, "Joystick Config.", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
++    xframe = UnfoldTextFrame(3, 16, 30, "Joystick Config.", "");
+ 
+     /* Wait for all keys to be released */
+     while ((lastScancode & 0x80) == 0)
+@@ -1369,7 +1369,7 @@
+     for (;;) {
+         byte scancode;
+         word i;
+-        word x = UnfoldTextFrame(2, 17, 30, "Hall of Fame", PlatformMenuText("Any other key to exit.", "Tap Back to exit.", "B: Back", "Circle: Back", "A: Back"));
++        word x = UnfoldTextFrame(2, 17, 30, "Hall of Fame", "");
+ 
+         for (i = 0; i < 10; i++) {
+             /* _1. ___1234 NAME */
+@@ -2054,7 +2054,7 @@
+     };
+     byte selection = 0;
+     word x = DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                           "Keyboard Mapping", PlatformMenuText("Esc: Back", "Tap Back to exit", "B: Back", "Circle: Back", "A: Back"), true);
++                           "Keyboard Mapping", "", true);
+ 
+     for (;;) {
+         byte scancode;
+@@ -2067,7 +2067,7 @@
+             DrawTextLine(x + 2, 6 + i, label);
+             DrawTextLine(x + 19, 6 + i, keyNames[*keys[i]]);
+         }
+-        DrawTextLine(x + 2, 15, PlatformMenuText("Enter or 1-6 to change", "Tap Select to change", "A: Change", "Cross: Change", "B: Change"));
++        
+         scancode = WaitSpinner(x + 30, 14);
+         if (scancode == SCANCODE_ESC) return;
+ 
+@@ -2089,7 +2089,7 @@
+             continue;
+         }
+         DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                      "Keyboard Mapping", PlatformMenuText("Esc: Back", "Tap Back to exit", "B: Back", "Circle: Back", "A: Back"), true);
++                      "Keyboard Mapping", "", true);
+     }
+ }
+ #endif
+@@ -2346,7 +2346,7 @@
+     WaitSpinner(x + 35, y + 17);
+ 
+     if (PlatformMenuInputMode() == 1) {
+-        x = UnfoldTextFrame(4, 12, 36, "Touch Controls", "Tap Select or Back.");
++        x = UnfoldTextFrame(4, 12, 36, "Touch Controls", "");
+         DrawTextLine(x + 1, 7, "Left and Right move Cosmo.");
+         DrawTextLine(x + 1, 8, "Up and Down look or climb.");
+         DrawTextLine(x + 1, 9, "The large up arrow jumps.");
+@@ -2357,13 +2357,13 @@
+         return;
+     }
+     if (PlatformMenuInputMode() >= 2) {
+-        x = UnfoldTextFrame(4, 12, 36, "Controller Controls", PlatformMenuText("Press any key.", "Tap Back.", "A or B: Back", "Cross or Circle: Back", "B or A: Back"));
++        x = UnfoldTextFrame(4, 12, 36, "Controller Controls", "");
+         DrawTextLine(x + 1, 7, "D-pad or stick moves Cosmo.");
+         DrawTextLine(x + 1, 8, "Up and Down look or climb.");
+         DrawTextLine(x + 1, 9, PlatformMenuText("A jumps.", "Tap Jump.", "A jumps.", "Cross jumps.", "B jumps."));
+         DrawTextLine(x + 1, 10, PlatformMenuText("B drops a bomb.", "Tap Bomb.", "B drops a bomb.", "Circle drops a bomb.", "A drops a bomb."));
+         DrawTextLine(x + 1, 11, "Start opens the game menu.");
+-        DrawTextLine(x + 1, 12, PlatformMenuText("Enter / Esc in menus.", "Select / Back in menus.", "A / B in menus.", "Cross / Circle in menus.", "B / A in menus."));
++        DrawTextLine(x + 1, 12, PlatformMenuText("Enter and Esc in menus.", "Select and Back in menus.", "A and B in menus.", "Cross and Circle in menus.", "B and A in menus."));
+         WaitSpinner(x + 32, 14);
+         return;
+     }
+@@ -2940,7 +2940,7 @@
+ 
+     isSoundEnabled = true;
+ 
+-    x = UnfoldTextFrame(2, 7, 34, "Test Sound", PlatformMenuText("Esc: Back", "Tap Back.", "B: Back", "Circle: Back", "A: Back"));
++    x = UnfoldTextFrame(2, 7, 34, "Test Sound", "");
+     DrawTextLine(x, 4, " Press \x18 or \x19 to change sound #.");
+     DrawTextLine(x, 5, PlatformMenuText("   Press Enter to hear sound.", "   Tap Select to hear sound.", "   Press A to hear sound.", "   Press Cross to hear sound.", "   Press B to hear sound."));
+ 
+@@ -2980,7 +2980,7 @@
+ */
+ void ShowPauseMessage(void)
+ {
+-    word x = UnfoldTextFrame(2, 4, 18, "Game Paused.", PlatformMenuText("Press any key.", "Tap Select.", "Press A.", "Press Cross.", "Press B."));
++    word x = UnfoldTextFrame(2, 4, 18, "Game Paused.", "");
+     WaitSpinner(x + 15, 4);
+ }
+ 
+@@ -3051,7 +3051,7 @@
+ static void ShowGamepadControls(void)
+ {
+     word x = DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                           "Gamepad Controls", PlatformMenuText("Esc: Back", "Tap Back to exit", "B: Back", "Circle: Back", "A: Back"), true);
++                           "Gamepad Controls", "", true);
+ 
+     if (PlatformMenuInputMode() == 1) {
+         DrawTextLine(x + 1, 7, "Touch controls are active.");
+@@ -3084,10 +3084,8 @@
+     };
+     char value[20];
+ 
+-    char *help = selection <= SETTING_GAMEPAD ? PlatformMenuText("Enter: Open Esc: Back", "Tap Select to open or Back", "A: Open B: Back", "Cross: Open Circle: Back", "B: Open A: Back")
+-                                                     : PlatformMenuText("Left/Right: Change Esc: Back", "Left/Right to change. Back", "Left/Right: Change B: Back", "Left/Right: Change Circle: Back", "Left/Right: Change A: Back");
+     DrawTextFrame(SETTINGS_LEFT, SETTINGS_TOP, SETTINGS_HEIGHT, SETTINGS_WIDTH,
+-                  "Game Settings", save_failed ? "Could not save setting" : help, true);
++                  "Game Settings", save_failed ? "Could not save setting" : "", true);
+ #ifndef COSMO_NO_KEYBOARD_MENU
+     DrawTextLine(x + 2, rows[SETTING_KEYBOARD], "Keyboard Mapping");
+ #endif
+@@ -3862,7 +3860,7 @@
+         14, 15, 16, 17, 19
+ #endif
+     };
+-    word x = UnfoldTextFrame(2, 20 + YSHIFT, 20, "MAIN MENU", PlatformMenuText("Enter / Esc", "Select / Back", "A / B", "Cross / Circle", "B / A"));
++    word x = UnfoldTextFrame(2, 20 + YSHIFT, 20, "MAIN MENU", "");
+     DrawTextLine(x, 5,           " Begin New Game");
+     DrawTextLine(x, 6,           " Restore A Game");
+     DrawTextLine(x, 7,           " Story");

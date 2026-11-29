@@ -539,6 +539,61 @@ static void load_palette(uint8_t lut[16][3])
     }
 }
 
+#ifdef COSMO_PSP_APP
+/* Eight plane bits are expanded into eight packed palette-index nibbles.
+ * Each lookup is only 1 KiB, and the four plane lookups replace 32 bit tests
+ * per group of eight pixels. Bit 7 is the leftmost pixel. */
+static const uint32_t psp_expand_plane[256] = {
+    0x00000000u, 0x10000000u, 0x01000000u, 0x11000000u, 0x00100000u, 0x10100000u, 0x01100000u, 0x11100000u,
+    0x00010000u, 0x10010000u, 0x01010000u, 0x11010000u, 0x00110000u, 0x10110000u, 0x01110000u, 0x11110000u,
+    0x00001000u, 0x10001000u, 0x01001000u, 0x11001000u, 0x00101000u, 0x10101000u, 0x01101000u, 0x11101000u,
+    0x00011000u, 0x10011000u, 0x01011000u, 0x11011000u, 0x00111000u, 0x10111000u, 0x01111000u, 0x11111000u,
+    0x00000100u, 0x10000100u, 0x01000100u, 0x11000100u, 0x00100100u, 0x10100100u, 0x01100100u, 0x11100100u,
+    0x00010100u, 0x10010100u, 0x01010100u, 0x11010100u, 0x00110100u, 0x10110100u, 0x01110100u, 0x11110100u,
+    0x00001100u, 0x10001100u, 0x01001100u, 0x11001100u, 0x00101100u, 0x10101100u, 0x01101100u, 0x11101100u,
+    0x00011100u, 0x10011100u, 0x01011100u, 0x11011100u, 0x00111100u, 0x10111100u, 0x01111100u, 0x11111100u,
+    0x00000010u, 0x10000010u, 0x01000010u, 0x11000010u, 0x00100010u, 0x10100010u, 0x01100010u, 0x11100010u,
+    0x00010010u, 0x10010010u, 0x01010010u, 0x11010010u, 0x00110010u, 0x10110010u, 0x01110010u, 0x11110010u,
+    0x00001010u, 0x10001010u, 0x01001010u, 0x11001010u, 0x00101010u, 0x10101010u, 0x01101010u, 0x11101010u,
+    0x00011010u, 0x10011010u, 0x01011010u, 0x11011010u, 0x00111010u, 0x10111010u, 0x01111010u, 0x11111010u,
+    0x00000110u, 0x10000110u, 0x01000110u, 0x11000110u, 0x00100110u, 0x10100110u, 0x01100110u, 0x11100110u,
+    0x00010110u, 0x10010110u, 0x01010110u, 0x11010110u, 0x00110110u, 0x10110110u, 0x01110110u, 0x11110110u,
+    0x00001110u, 0x10001110u, 0x01001110u, 0x11001110u, 0x00101110u, 0x10101110u, 0x01101110u, 0x11101110u,
+    0x00011110u, 0x10011110u, 0x01011110u, 0x11011110u, 0x00111110u, 0x10111110u, 0x01111110u, 0x11111110u,
+    0x00000001u, 0x10000001u, 0x01000001u, 0x11000001u, 0x00100001u, 0x10100001u, 0x01100001u, 0x11100001u,
+    0x00010001u, 0x10010001u, 0x01010001u, 0x11010001u, 0x00110001u, 0x10110001u, 0x01110001u, 0x11110001u,
+    0x00001001u, 0x10001001u, 0x01001001u, 0x11001001u, 0x00101001u, 0x10101001u, 0x01101001u, 0x11101001u,
+    0x00011001u, 0x10011001u, 0x01011001u, 0x11011001u, 0x00111001u, 0x10111001u, 0x01111001u, 0x11111001u,
+    0x00000101u, 0x10000101u, 0x01000101u, 0x11000101u, 0x00100101u, 0x10100101u, 0x01100101u, 0x11100101u,
+    0x00010101u, 0x10010101u, 0x01010101u, 0x11010101u, 0x00110101u, 0x10110101u, 0x01110101u, 0x11110101u,
+    0x00001101u, 0x10001101u, 0x01001101u, 0x11001101u, 0x00101101u, 0x10101101u, 0x01101101u, 0x11101101u,
+    0x00011101u, 0x10011101u, 0x01011101u, 0x11011101u, 0x00111101u, 0x10111101u, 0x01111101u, 0x11111101u,
+    0x00000011u, 0x10000011u, 0x01000011u, 0x11000011u, 0x00100011u, 0x10100011u, 0x01100011u, 0x11100011u,
+    0x00010011u, 0x10010011u, 0x01010011u, 0x11010011u, 0x00110011u, 0x10110011u, 0x01110011u, 0x11110011u,
+    0x00001011u, 0x10001011u, 0x01001011u, 0x11001011u, 0x00101011u, 0x10101011u, 0x01101011u, 0x11101011u,
+    0x00011011u, 0x10011011u, 0x01011011u, 0x11011011u, 0x00111011u, 0x10111011u, 0x01111011u, 0x11111011u,
+    0x00000111u, 0x10000111u, 0x01000111u, 0x11000111u, 0x00100111u, 0x10100111u, 0x01100111u, 0x11100111u,
+    0x00010111u, 0x10010111u, 0x01010111u, 0x11010111u, 0x00110111u, 0x10110111u, 0x01110111u, 0x11110111u,
+    0x00001111u, 0x10001111u, 0x01001111u, 0x11001111u, 0x00101111u, 0x10101111u, 0x01101111u, 0x11101111u,
+    0x00011111u, 0x10011111u, 0x01011111u, 0x11011111u, 0x00111111u, 0x10111111u, 0x01111111u, 0x11111111u,
+};
+
+static inline void psp_planar_rgb(uint8_t *dst, uint8_t p0, uint8_t p1,
+                                  uint8_t p2, uint8_t p3, uint8_t lut[16][3])
+{
+    uint32_t indexes = psp_expand_plane[p0] | (psp_expand_plane[p1] << 1) |
+                       (psp_expand_plane[p2] << 2) | (psp_expand_plane[p3] << 3);
+    for (unsigned pixel = 0; pixel < 8; ++pixel) {
+        unsigned i = indexes & 15u;
+        dst[0] = lut[i][0];
+        dst[1] = lut[i][1];
+        dst[2] = lut[i][2];
+        dst += 3;
+        indexes >>= 4;
+    }
+}
+#endif
+
 static void render_ega_rgb(uint8_t *out, uint8_t lut[16][3])
 {
     uint32_t base = ega.display_start;
@@ -549,6 +604,10 @@ static void render_ega_rgb(uint8_t *out, uint8_t lut[16][3])
         uint8_t p2 = ega.vram[2][addr];
         uint8_t p3 = ega.vram[3][addr];
 
+#ifdef COSMO_PSP_APP
+        psp_planar_rgb(out, p0, p1, p2, p3, lut);
+        out += 24;
+#else
         /* Bit 7 is the leftmost pixel of the byte. */
         for (int bit = 7; bit >= 0; bit--) {
             uint8_t index = (uint8_t)(
@@ -561,6 +620,7 @@ static void render_ega_rgb(uint8_t *out, uint8_t lut[16][3])
             *out++ = lut[index][1];
             *out++ = lut[index][2];
         }
+#endif
     }
 
 }
@@ -656,6 +716,13 @@ static void render_presentation(uint8_t *out, bool filters)
         unsigned left = terrain ? 0 : centered_left;
         memcpy(row + left * 3, source_row, EGA_SCREEN_W * 3);
         if (!terrain || y < 8) continue;
+#ifdef COSMO_PSP_APP
+        unsigned addr = (y - 8) * EGA_WIDE_COLS;
+        uint8_t *dest = row + EGA_WIDE_FIRST_COLUMN * 8 * 3;
+        for (unsigned x = 0; x < EGA_WIDE_COLS; ++x, ++addr, dest += 24)
+            psp_planar_rgb(dest, terrain->planes[0][addr], terrain->planes[1][addr],
+                           terrain->planes[2][addr], terrain->planes[3][addr], lut);
+#else
         for (unsigned x = 0; x < EGA_WIDE_COLS * 8; ++x) {
             unsigned addr = (y - 8) * EGA_WIDE_COLS + x / 8;
             unsigned bit = 0x80u >> (x % 8), index = 0;
@@ -664,10 +731,95 @@ static void render_presentation(uint8_t *out, bool filters)
             /* The last byte of each original playfield scanline is its border. */
             memcpy(row + (EGA_WIDE_FIRST_COLUMN * 8 + x) * 3, lut[index], 3);
         }
+#endif
     }
 
     if (filters) apply_display_filters(out, WIDE_PRESENT_W);
 }
+
+#ifdef COSMO_PSP_APP
+/* The PSP GU accepts ABGR8888 directly. Avoid SDL's RGB24 conversion surface
+ * and expand EGA pixels directly to a native texture when no filter needs RGB. */
+static inline uint32_t psp_pack_rgb(const uint8_t *rgb)
+{
+    return 0xff000000u | (uint32_t)rgb[0] |
+           ((uint32_t)rgb[1] << 8) | ((uint32_t)rgb[2] << 16);
+}
+
+static inline void psp_planar_native(uint32_t *dst, uint8_t p0, uint8_t p1,
+                                     uint8_t p2, uint8_t p3, const uint32_t *lut)
+{
+    uint32_t indexes = psp_expand_plane[p0] | (psp_expand_plane[p1] << 1) |
+                       (psp_expand_plane[p2] << 2) | (psp_expand_plane[p3] << 3);
+    for (unsigned i = 0; i < 8; ++i) {
+        dst[i] = lut[indexes & 15u];
+        indexes >>= 4;
+    }
+}
+
+static void psp_wide_hud_native(uint32_t *out, const uint32_t *src)
+{
+    static const unsigned cuts[] = {92, 157, 222};
+    const unsigned extra = WIDE_PRESENT_W - EGA_SCREEN_W;
+    const unsigned gaps = SDL_arraysize(cuts);
+    unsigned start = 0, added = 0;
+    for (unsigned i = 0; i < gaps; ++i) {
+        unsigned cut = cuts[i], gap = (i + 1) * extra / gaps - added;
+        memcpy(out + start + added, src + start, (cut - start) * sizeof(*out));
+        for (unsigned x = 0; x < gap; ++x) out[cut + added + x] = src[cut - 1];
+        start = cut;
+        added += gap;
+    }
+    memcpy(out + start + added, src + start, (EGA_SCREEN_W - start) * sizeof(*out));
+}
+
+static void psp_render_native(uint32_t *out, unsigned stride)
+{
+    uint8_t rgb[16][3];
+    uint32_t lut[16];
+    uint32_t base = ega.display_start;
+    unsigned page = base / EGA_PAGE_SIZE;
+    bool wide = video_is_widescreen();
+    const ega_wide_terrain *terrain = wide && page < 2 && ega_wide_pages[page].visible
+                                    ? &ega_wide_pages[page] : NULL;
+    const unsigned centered_left = (WIDE_PRESENT_W - EGA_SCREEN_W) / 2;
+    const unsigned playfield_end = (1 + EGA_WIDE_ROWS) * 8;
+    load_palette(rgb);
+    for (unsigned i = 0; i < 16; ++i) lut[i] = psp_pack_rgb(rgb[i]);
+
+    for (unsigned y = 0; y < EGA_SCREEN_H; ++y) {
+        uint32_t classic[EGA_SCREEN_W];
+        uint32_t *row = out + y * stride;
+        uint32_t *dest = row;
+        if (wide) {
+            if (terrain && y >= playfield_end) dest = classic;
+            else if (!terrain) dest = row + centered_left;
+            for (unsigned x = 0; x < WIDE_PRESENT_W; ++x) row[x] = 0xff000000u;
+        }
+        for (unsigned x = 0; x < EGA_SCREEN_W / 8; ++x) {
+            unsigned addr = (base + y * (EGA_SCREEN_W / 8) + x) & (EGA_PLANE_SIZE - 1);
+            psp_planar_native(dest + x * 8, ega.vram[0][addr], ega.vram[1][addr],
+                              ega.vram[2][addr], ega.vram[3][addr], lut);
+        }
+        if (terrain && y >= playfield_end) psp_wide_hud_native(row, classic);
+        else if (terrain && y >= 8) {
+            unsigned addr = (y - 8) * EGA_WIDE_COLS;
+            for (unsigned i = 0; i < EGA_WIDE_COLS; ++i, ++addr)
+                psp_planar_native(row + EGA_WIDE_FIRST_COLUMN * 8 + i * 8,
+                                  terrain->planes[0][addr], terrain->planes[1][addr],
+                                  terrain->planes[2][addr], terrain->planes[3][addr], lut);
+        }
+    }
+}
+
+static void psp_upload_rgb24(uint32_t *dest, unsigned stride, const uint8_t *src)
+{
+    for (unsigned y = 0; y < EGA_SCREEN_H; ++y) {
+        uint32_t *row = dest + y * stride;
+        for (int x = 0; x < present_width; ++x, src += 3) row[x] = psp_pack_rgb(src);
+    }
+}
+#endif
 
 static unsigned motion_luma(const uint8_t *pixel)
 {
@@ -1052,6 +1204,14 @@ static void capture_preview_backdrop(void)
     uint8_t lut[16][3];
     load_palette(lut);
     for (unsigned y = 0; y < PREVIEW_BACKDROP_H; ++y) {
+#ifdef COSMO_PSP_APP
+        unsigned address = PREVIEW_BACKDROP_BASE +
+            (y / 8) * (PREVIEW_BACKDROP_W / 8) * 8 + y % 8;
+        for (unsigned x = 0; x < PREVIEW_BACKDROP_W; x += 8, address += 8)
+            psp_planar_rgb(preview_backdrop[y][x], ega.vram[0][address],
+                           ega.vram[1][address], ega.vram[2][address],
+                           ega.vram[3][address], lut);
+#else
         for (unsigned x = 0; x < PREVIEW_BACKDROP_W; ++x) {
             unsigned address = PREVIEW_BACKDROP_BASE +
                 ((y / 8) * (PREVIEW_BACKDROP_W / 8) + x / 8) * 8 + y % 8;
@@ -1061,6 +1221,7 @@ static void capture_preview_backdrop(void)
             }
             memcpy(preview_backdrop[y][x], lut[index], 3);
         }
+#endif
     }
 }
 
@@ -1085,6 +1246,15 @@ static void advance_preview_clock(uint64_t now, unsigned frame_ticks)
     preview_frame_start = next;
 }
 
+#ifdef COSMO_PSP_PROFILE
+/* Only compiled into instrumented test builds. */
+static SDL_AtomicInt psp_profile_updates;
+static uint64_t psp_profile_last;
+static unsigned psp_profile_frames;
+static uint64_t psp_profile_render_us;
+static uint64_t psp_profile_first_update;
+#endif
+
 void video_capture_motion_frame(uint16_t scroll_x, uint16_t scroll_y,
                                 bool backdrop_x, bool backdrop_y, unsigned frame_ticks)
 {
@@ -1092,6 +1262,13 @@ void video_capture_motion_frame(uint16_t scroll_x, uint16_t scroll_y,
     size_t bytes;
 
     if (!motion_mutex) return;
+#ifdef COSMO_PSP_PROFILE
+    if (!psp_profile_first_update) {
+        psp_profile_first_update = SDL_GetTicks();
+        SDL_Log("PSP_PROFILE first gameplay update at %llu ms", (unsigned long long)psp_profile_first_update);
+    }
+    SDL_AddAtomicInt(&psp_profile_updates, 1);
+#endif
     bytes = (size_t)present_width * EGA_SCREEN_H * 3;
     SDL_LockMutex(motion_mutex);
     if (!motion_interpolation_enabled || motion_interpolation_pause_depth) {
@@ -1364,7 +1541,8 @@ static bool render_motion_frame(uint8_t *out)
 
     if (!motion_mutex) return false;
     SDL_LockMutex(motion_mutex);
-    if (!motion_interpolation_enabled || motion_interpolation_pause_depth) {
+    if (!motion_interpolation_enabled || motion_interpolation_pause_depth ||
+        motion_frame_count == 0) {
         SDL_UnlockMutex(motion_mutex);
         return false;
     }
@@ -1482,7 +1660,7 @@ bool video_write_png(const char *path, int scale)
     return ok;
 }
 
-#ifndef COSMO_VITA_APP
+#if !defined(COSMO_VITA_APP) && !defined(COSMO_PSP_APP)
 /*
  * The largest whole-number scale that leaves the window on the screen.
  *
@@ -1542,7 +1720,9 @@ bool video_init(const char *title, int scale, bool widescreen)
         return false;
     }
 
-#ifdef COSMO_VITA_APP
+#if defined(COSMO_PSP_APP)
+    scale = 1;
+#elif defined(COSMO_VITA_APP)
     scale = SDL_min(scale, 2);
 #else
     scale = fitting_scale(scale, width, height);
@@ -1576,7 +1756,12 @@ bool video_init(const char *title, int scale, bool widescreen)
     SDL_SetRenderLogicalPresentation(renderer, w, h,
                                      SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
-    SDL_Texture *new_texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGB24,
+#ifdef COSMO_PSP_APP
+    const SDL_PixelFormat texture_format = SDL_PIXELFORMAT_ABGR8888;
+#else
+    const SDL_PixelFormat texture_format = SDL_PIXELFORMAT_RGB24;
+#endif
+    SDL_Texture *new_texture = SDL_CreateTexture(renderer, texture_format,
                                                SDL_TEXTUREACCESS_STREAMING,
                                                width, EGA_SCREEN_H);
     if (!new_texture) {
@@ -1666,6 +1851,9 @@ static void save_frame_capture(void)
 
 void video_present(void)
 {
+#ifdef COSMO_PSP_PROFILE
+    uint64_t psp_profile_start = SDL_GetTicksNS();
+#endif
     uint8_t *pixels;
     int pitch;
     int row_bytes = present_width * 3;
@@ -1675,6 +1863,15 @@ void video_present(void)
 
     if (!SDL_LockTexture(texture, NULL, (void **)&pixels, &pitch)) return;
 
+#ifdef COSMO_PSP_APP
+    if (!interpolated && !frame_capture && !touch_controls &&
+        !mods_crt_shader_enabled() && !mods_crt_scanlines_enabled()) {
+        psp_render_native((uint32_t *)pixels, (unsigned)pitch / sizeof(uint32_t));
+    } else {
+        if (!interpolated) render_presentation(motion_output, true);
+        psp_upload_rgb24((uint32_t *)pixels, (unsigned)pitch / sizeof(uint32_t), motion_output);
+    }
+#else
     if (pitch == row_bytes) {
         if (interpolated) memcpy(pixels, motion_output, (size_t)row_bytes * EGA_SCREEN_H);
         else render_presentation(pixels, true);
@@ -1687,15 +1884,21 @@ void video_present(void)
         }
     }
 
+#endif
+
     bool touch_hud = touch_controls && video_is_widescreen();
 
     if (frame_capture && present_width != frame_capture_width) save_frame_capture();
     if (frame_capture) {
         size_t row_size = (size_t)row_bytes;
         uint8_t *dest = frame_capture + frame_capture_count * row_size * EGA_SCREEN_H;
+#ifdef COSMO_PSP_APP
+        memcpy(dest, motion_output, row_size * EGA_SCREEN_H);
+#else
         for (int y = 0; y < EGA_SCREEN_H; ++y) {
             memcpy(dest + (size_t)y * row_size, pixels + (size_t)y * pitch, row_size);
         }
+#endif
     }
     SDL_UnlockTexture(texture);
     SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -1711,6 +1914,25 @@ void video_present(void)
         if (frame_capture_count == FRAME_CAPTURE_COUNT) save_frame_capture();
     }
 
+#ifdef COSMO_PSP_PROFILE
+    {
+        uint64_t now = SDL_GetTicksNS();
+        if (!psp_profile_last) psp_profile_last = now;
+        ++psp_profile_frames;
+        psp_profile_render_us += (now - psp_profile_start) / 1000;
+        if (now - psp_profile_last >= 5000000000ULL) {
+            double seconds = (double)(now - psp_profile_last) / 1000000000.0;
+            int updates = SDL_SetAtomicInt(&psp_profile_updates, 0);
+            SDL_Log("PSP_PROFILE t=%llu ms display=%.1f fps game=%.1f fps mean-present=%.1f ms width=%d",
+                    (unsigned long long)(now / 1000000ULL),
+                    psp_profile_frames / seconds, updates / seconds,
+                    (double)psp_profile_render_us / (1000.0 * psp_profile_frames), present_width);
+            psp_profile_frames = 0;
+            psp_profile_render_us = 0;
+            psp_profile_last = now;
+        }
+    }
+#endif
     /* Keep refresh cadence on drivers that cannot provide SDL VSync. */
     if (!renderer_vsync) {
         uint64_t freq = SDL_GetPerformanceFrequency();

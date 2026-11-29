@@ -38,9 +38,19 @@ option(COSMO_BUNDLE "Build as an application rather than a terminal program" OFF
 option(COSMO_WIDESCREEN "Enable the widescreen mod by default for preview builds" OFF)
 option(COSMO_ANDROID_APP "Build Episode 1 as an SDL Android shared library" OFF)
 option(COSMO_DEV_LEVEL_SHORTCUTS "Enable developer level shortcuts" OFF)
+option(COSMO_ENABLE_EPISODE4_PREVIEW "Include the experimental fourth episode in test builds only" OFF)
+if(COSMO_ENABLE_EPISODE4_PREVIEW AND NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/episodes/episode4.h")
+    message(FATAL_ERROR "Episode 4 preview requested, but episodes/episode4.h is missing")
+endif()
 option(COSMO_TOUCH_PREVIEW "Enable the Android touch-control preview" OFF)
 option(COSMO_IOS_APP "Build Episode 1 as an SDL iOS application bundle" OFF)
 option(COSMO_VITA_APP "Build a PlayStation Vita homebrew VPK" OFF)
+option(COSMO_PSP_APP "Build a PlayStation Portable homebrew PBP" OFF)
+option(COSMO_PSP_PROFILE "Log PSP frame and game update timing for testing" OFF)
+
+if(COSMO_PSP_APP AND NOT PSP)
+    message(FATAL_ERROR "COSMO_PSP_APP requires the PSPDEV toolchain")
+endif()
 
 if(COSMO_VITA_APP)
     if(NOT VITA)
@@ -218,6 +228,12 @@ endif()
 if(COSMO_VITA_APP)
     target_compile_definitions(cosmo_video PRIVATE COSMO_VITA_APP=1)
 endif()
+if(COSMO_PSP_APP)
+    target_compile_definitions(cosmo_video PRIVATE COSMO_PSP_APP=1)
+    if(COSMO_PSP_PROFILE)
+        target_compile_definitions(cosmo_video PRIVATE COSMO_PSP_PROFILE=1)
+    endif()
+endif()
 
 # --------------------------------------------------------------------------
 # Cosmore game sources
@@ -249,6 +265,7 @@ if(COSMO_BUILD_GAME)
     # platform layer reaches the game through a handful of externs rather than
     # its headers, so it compiles once and links into all three.
     add_library(cosmo_platform STATIC
+        src/platform/save_slots.c
         src/platform/dos_compat.c
         src/platform/ports.c
         src/platform/interrupts.c
@@ -257,6 +274,14 @@ if(COSMO_BUILD_GAME)
         src/platform/input.c)
     if(COSMO_VITA_APP)
         target_compile_definitions(cosmo_platform PRIVATE COSMO_VITA_APP=1)
+    endif()
+    if(COSMO_PSP_APP)
+        target_compile_definitions(cosmo_platform PRIVATE COSMO_PSP_APP=1)
+        target_sources(cosmo_platform PRIVATE src/platform/mp3_stream_psp.c)
+        target_link_libraries(cosmo_platform PRIVATE pspmp3 psputility)
+        if(COSMO_PSP_PROFILE)
+            target_compile_definitions(cosmo_platform PRIVATE COSMO_PSP_PROFILE=1)
+        endif()
     endif()
     if(WIN32)
         target_sources(cosmo_platform PRIVATE src/platform/mp3_decoder.cpp)
@@ -299,10 +324,13 @@ if(COSMO_BUILD_GAME)
         # Compile the extended renderer into every episode for the runtime mod.
         target_compile_definitions(cosmore_game${episode}
             PRIVATE EPISODE=${episode} COSMO_WIDESCREEN)
+        if(COSMO_PSP_APP)
+            target_compile_definitions(cosmore_game${episode} PRIVATE COSMO_PSP_APP=1 fopen=cosmo_psp_fopen)
+        endif()
         if(COSMO_DEV_LEVEL_SHORTCUTS)
             target_compile_definitions(cosmore_game${episode} PRIVATE COSMO_DEV_LEVEL_SHORTCUTS)
         endif()
-        if(UNIX OR VITA)
+        if(UNIX OR VITA OR PSP)
             # Strict C11 hides POSIX declarations such as fileno() unless a
             # POSIX feature level is selected explicitly.
             target_compile_definitions(cosmore_game${episode}
@@ -332,7 +360,7 @@ if(COSMO_BUILD_GAME)
 
         # Mobile app targets host the selected episode in the launcher process
         # instead of starting a sibling episode executable.
-        if(COSMO_ANDROID_APP OR COSMO_IOS_APP OR COSMO_VITA_APP)
+        if(COSMO_ANDROID_APP OR COSMO_IOS_APP OR COSMO_VITA_APP OR COSMO_PSP_APP)
             return()
         endif()
 
@@ -385,7 +413,12 @@ if(COSMO_BUILD_GAME)
         endif()
         target_link_libraries(main PRIVATE cosmo_lowlevel1 cosmo_platform cosmo_video)
         add_dependencies(main cosmore_game1)
-        foreach(episode RANGE 2 3)
+        set(_android_last_episode 3)
+        if(COSMO_ENABLE_EPISODE4_PREVIEW)
+            set(_android_last_episode 4)
+            target_compile_definitions(main PRIVATE COSMO_HAVE_EPISODE4)
+        endif()
+        foreach(episode RANGE 2 ${_android_last_episode})
             cosmo_add_episode(${episode})
             add_library(cosmo${episode} SHARED
                 $<TARGET_OBJECTS:cosmore_game${episode}>
@@ -438,6 +471,24 @@ if(COSMO_BUILD_GAME)
                 "${CMAKE_CURRENT_BINARY_DIR}/CosmoEnhanced-Info.plist"
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_IPHONEOS_DEPLOYMENT_TARGET "15.0")
+        return()
+    endif()
+
+    if(COSMO_PSP_APP)
+        # Start with one embedded episode and the common launcher. The EBOOT
+        # deliberately does not include original game data.
+        cosmo_add_episode(1)
+        add_executable(cosmo_psp
+            $<TARGET_OBJECTS:cosmore_game1>
+            src/platform/platform_main.c
+            src/launcher.c
+            src/platform/psp_archive.c)
+        target_compile_definitions(cosmo_psp PRIVATE
+            COSMO_EPISODE_MODULE=1 COSMO_PSP_APP=1)
+        target_link_libraries(cosmo_psp PRIVATE
+            cosmo_lowlevel1 cosmo_platform cosmo_video cosmo_warnings psppower)
+        add_dependencies(cosmo_psp cosmore_game1)
+        create_pbp_file(TARGET cosmo_psp TITLE "Cosmo Enhanced" BUILD_PRX)
         return()
     endif()
 
@@ -528,9 +579,9 @@ if(COSMO_BUILD_GAME)
     cosmo_add_episode(2)
     cosmo_add_episode(3)
 
-    # A fourth episode exists only if one has been generated; see
-    # tools/make-episode.py and patches/0008.
-    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/episodes/episode4.h")
+    # Episode 4 is experimental and must never be compiled into a normal build.
+    # Opt in using COSMO_ENABLE_EPISODE4_PREVIEW in a separate build directory.
+    if(COSMO_ENABLE_EPISODE4_PREVIEW)
         cosmo_add_episode(4)
         set(COSMO_EPISODE4 ON)
     endif()
@@ -632,4 +683,9 @@ if(COSMO_BUILD_TESTS)
     add_executable(test_mods tests/test_mods.c)
     target_link_libraries(test_mods PRIVATE cosmo_video cosmo_warnings)
     add_test(NAME mods COMMAND test_mods)
+
+    add_executable(test_save_slots tests/test_save_slots.c src/platform/save_slots.c)
+    target_include_directories(test_save_slots PRIVATE include)
+    target_link_libraries(test_save_slots PRIVATE SDL3::SDL3 cosmo_warnings)
+    add_test(NAME save_slots COMMAND test_save_slots)
 endif()

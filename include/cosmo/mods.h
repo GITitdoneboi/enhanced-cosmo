@@ -20,7 +20,8 @@ enum cosmo_mod_feature {
     MOD_TURBO_MODE = 1u << 3,
     MOD_WIDESCREEN = 1u << 4,
     MOD_MOTION_INTERPOLATION = 1u << 5,
-    MOD_SMOOTH_GAMEPLAY = 1u << 6
+    MOD_SMOOTH_GAMEPLAY = 1u << 6,
+    MOD_LEVEL_RESULTS = 1u << 7
 };
 
 typedef struct cosmo_mod {

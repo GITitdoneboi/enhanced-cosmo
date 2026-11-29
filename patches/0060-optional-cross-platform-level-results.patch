@@ -1,0 +1,420 @@
+diff --git a/game1.c b/game1.c
+--- a/game1.c
++++ b/game1.c
+@@ -5749,7 +5749,9 @@
+ Create a new actor of the specified type located at x,y.
+ Relies on the caller providing the correct index into the main actors array.
+ */
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
++int PlatformLevelResults(void);
++static bbool levelResultsEnabled;
+ static const struct {
+     word sprite;
+     char *name;
+@@ -5977,7 +5979,7 @@
+     FILE *fp;
+     bbool saved = true;
+ 
+-    if (demoState != DEMO_STATE_NONE || (!total && !boxesTotal && !barrelsTotal)) return;
++    if (!levelResultsEnabled || demoState != DEMO_STATE_NONE || (!total && !boxesTotal && !barrelsTotal)) return;
+     for (count = 0; count < ITEM_TYPES; ++count)
+         if (itemTotal[count]) listed[entries++] = count;
+     snprintf(filename, sizeof filename, "COSMO%d-items-%u.txt", EPISODE, (unsigned)levelNum);
+@@ -6015,7 +6017,8 @@
+         bbool more = first + perPage < entries;
+         byte key;
+         UnfoldTextFrame(1, 23, 38, "Level Items",
+-                      more ? "Enter or A: Next   Esc: Skip" : "Enter or A: Continue");
++                      more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
++                           : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue"));
+         snprintf(line, sizeof line, "Items %u of %u", found, total);
+         DrawResultText(3, 3, line, total && found == total);
+         snprintf(line, sizeof line, "Best %u of %u", best, total);
+@@ -6061,7 +6064,7 @@
+     char line[48];
+     bbool saved;
+ 
+-    if (demoState != DEMO_STATE_NONE) return;
++    if (!levelResultsEnabled || demoState != DEMO_STATE_NONE) return;
+     for (i = 0; i < ENEMY_TYPES; ++i) {
+         /* Eye plants are destructible scenery, not hostile enemies. */
+         if (enemyTypes[i].sprite == SPR_EYE_PLANT) {
+@@ -6088,7 +6091,8 @@
+         bbool more = first + perPage < entries;
+         byte key;
+         UnfoldTextFrame(1, 23, 38, "Enemies Defeated",
+-                      more ? "Enter or A: Next   Esc: Skip" : "Enter or A: Continue");
++                      more ? TOUCH_MENU_TEXT("Enter or A: Next   Esc: Skip", "Select: Next   Back: Skip")
++                           : TOUCH_MENU_TEXT("Enter or A: Continue", "Tap Select to continue"));
+         if (total) {
+             snprintf(line, sizeof line, "Defeated %u of %u", found, total);
+             DrawResultText(3, 3, line, found == total);
+@@ -6138,7 +6142,7 @@
+ static bbool NewActorAtIndex(word index, word actor_type, word x, word y)
+ {
+     /* This is probably to save having to pass this 240+ times below. */
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+     mapPickup[index] = incomingPickup;
+     mapEnemy[index] = incomingEnemy;
+     mapContainer[index] = 0;
+@@ -7226,7 +7230,7 @@
+ 
+         if (sp->actor != ACT_BASKET_NULL) continue;
+ 
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         spawnerPickup[i] = incomingPickup;
+         spawnerEnemy[i] = incomingEnemy;
+ #endif
+@@ -7270,12 +7274,12 @@
+                 ((void)sp->y--, TestSpriteMove(DIR4_NORTH, sp->actor, 0, sp->x, sp->y)) != MOVE_FREE
+             )
+         ) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             incomingPickup = spawnerPickup[i];
+             incomingEnemy = spawnerEnemy[i];
+ #endif
+             NewActor(sp->actor, sp->x, sp->y + 1);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             incomingPickup = 0;
+             incomingEnemy = 0;
+ #endif
+@@ -7283,12 +7287,12 @@
+             sp->actor = ACT_BASKET_NULL;
+ 
+         } else if (sp->age == 11) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             incomingPickup = spawnerPickup[i];
+             incomingEnemy = spawnerEnemy[i];
+ #endif
+             NewActor(sp->actor, sp->x, sp->y);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             incomingPickup = 0;
+             incomingEnemy = 0;
+ #endif
+@@ -7610,7 +7614,7 @@
+         StartSound(SND_BARREL_DESTROY_2);
+     }
+ 
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+     if (mapContainer[index]) {
+         if (mapContainer[index] == 2) barrelsDestroyed++;
+         else boxesBroken++;
+@@ -7622,7 +7626,7 @@
+     }
+ #endif
+     NewSpawner(act->data1, act->x + 1, act->y);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+     incomingPickup = 0;
+     incomingEnemy = 0;
+ #endif
+@@ -7703,7 +7707,7 @@
+             nextDrawMode = DRAW_MODE_WHITE;
+             act->data1--;
+             if (act->data1 == 0) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7734,7 +7738,7 @@
+             act->data5--;
+             nextDrawMode = DRAW_MODE_WHITE;
+             if (act->data5 == 0) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7755,7 +7759,7 @@
+     case SPR_BIRD:
+         if (act->hurtcooldown == 0 && TryPounce(7)) {
+             StartSound(SND_PLAYER_POUNCE);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -7788,7 +7792,7 @@
+             if (act->data5 > 0) act->data5--;
+             if (act->data5 == 0) {
+                 NewPounceDecoration(act->x, act->y);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7824,7 +7828,7 @@
+             if (act->data5 == 0) {
+                 NewActor(ACT_STAR_FLOAT, act->x, act->y);
+                 NewPounceDecoration(act->x, act->y);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7847,7 +7851,7 @@
+                 act->data5--;
+             }
+             if (act->data5 == 0 || sprite_type == SPR_RED_CHOMPER) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+                 RecordEnemy(index);
+ #endif
+                 act->dead = true;
+@@ -7865,7 +7869,7 @@
+             AddScoreForSprite(SPR_PINK_WORM);
+             StartSound(SND_PLAYER_POUNCE);
+             NewPounceDecoration(act->x, act->y);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -7989,12 +7993,12 @@
+ 
+     switch (sprite_type) {
+     case SPR_STAR:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+         NewDecoration(SPR_SPARKLE_LONG, 8, x, y, DIR8_NONE, 1);
+         gameStars++;
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8024,7 +8028,7 @@
+     case SPR_50:  /* " " " ACT_PYRAMID_FLOOR " " " */
+         HurtPlayer();
+         if (act->sprite == SPR_PROJECTILE) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -8082,10 +8086,10 @@
+         return false;
+ 
+     case SPR_POWER_UP:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8110,10 +8114,10 @@
+     case SPR_RED_TOMATO:
+     case SPR_YEL_PEAR:
+     case SPR_ONION:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8142,10 +8146,10 @@
+     case SPR_RED_LEAFY:
+     case SPR_BRN_PEAR:
+     case SPR_CANDY_CORN:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8164,10 +8168,10 @@
+         return true;
+ 
+     case SPR_HAMBURGER:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8194,10 +8198,10 @@
+ 
+     case SPR_BOMB_IDLE:
+         if (playerBombs <= 8) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             RecordEnemy(index);
+ #endif
+             act->dead = true;
+@@ -8244,7 +8248,7 @@
+                 nextDrawMode = DRAW_MODE_WHITE;
+                 act->data2--;
+                 if (act->data2 == 0) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+                     RecordEnemy(index);
+ #endif
+                     act->dead = true;
+@@ -8363,10 +8367,10 @@
+     case SPR_ROTATING_ORNAMENT:
+     case SPR_GRN_EMERALD:
+     case SPR_CLR_DIAMOND:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8378,10 +8382,10 @@
+ 
+     case SPR_BLU_CRYSTAL:
+     case SPR_RED_CRYSTAL:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8396,10 +8400,10 @@
+     case SPR_GRY_OCTAHEDRON:
+     case SPR_BLU_EMERALD:
+     case SPR_HEADPHONES:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8435,10 +8439,10 @@
+         return false;
+ 
+     case SPR_INVINCIBILITY_CUBE:
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordPickup(index);
+ #endif
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -8570,7 +8574,7 @@
+ 
+     word y_before_tick = act->y;
+     act->tickfunc(index);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+     if (act->sprite == SPR_BOSS && (winLevel || winGame)) RecordEnemy(index);
+ #endif
+ 
+@@ -8578,7 +8582,7 @@
+         IsNearExplosion(act->sprite, act->frame, act->x, act->y) &&
+         CanExplode(act->sprite, act->frame, act->x, act->y)
+     ) {
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+         RecordEnemy(index);
+ #endif
+         act->dead = true;
+@@ -11064,7 +11068,7 @@
+ #endif
+             StopMusic();
+             StartSound(SND_WIN_LEVEL);
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+             ShowItemResults();
+             ShowEnemyResults();
+ #endif
+@@ -11078,7 +11082,7 @@
+ 
+     PlatformSetMotionInterpolationPaused(1);
+     StopMusic();
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
+     if (winGame) {
+         ShowItemResults();
+         ShowEnemyResults();
+@@ -11165,23 +11169,25 @@
+     if (map_actor_type < 31) return;
+ 
+     if (NewActorAtIndex(index, map_actor_type - 31, x_origin, y_origin)) {
+-#ifdef _WIN32
+-        Actor *act = actors + index;
+-        byte type = ItemType(act->sprite);
+-        byte enemy = EnemyType(act->sprite);
+-        if (act->sprite == SPR_BASKET || act->sprite == SPR_BARREL) {
+-            mapContainer[index] = act->sprite == SPR_BARREL ? 2 : 1;
+-            if (mapContainer[index] == 2) barrelsTotal++;
+-            else boxesTotal++;
+-            type = ItemType(ContainerPickupSprite(act->data1));
+-            if (act->data1 == ACT_CABBAGE_HARDER) enemy = EnemyType(SPR_CABBAGE);
+-        }
+-        mapEnemy[index] = enemy;
+-        if (enemy) enemyTotal[enemy - 1]++;
+-        mapPickup[index] = type;
+-        if (type) {
+-            itemTotal[type - 1]++;
+-            pickupsTotal++;
++#if defined(_WIN32) || defined(__ANDROID__)
++        if (levelResultsEnabled) {
++            Actor *act = actors + index;
++            byte type = ItemType(act->sprite);
++            byte enemy = EnemyType(act->sprite);
++            if (act->sprite == SPR_BASKET || act->sprite == SPR_BARREL) {
++                mapContainer[index] = act->sprite == SPR_BARREL ? 2 : 1;
++                if (mapContainer[index] == 2) barrelsTotal++;
++                else boxesTotal++;
++                type = ItemType(ContainerPickupSprite(act->data1));
++                if (act->data1 == ACT_CABBAGE_HARDER) enemy = EnemyType(SPR_CABBAGE);
++            }
++            mapEnemy[index] = enemy;
++            if (enemy) enemyTotal[enemy - 1]++;
++            mapPickup[index] = type;
++            if (type) {
++                itemTotal[type - 1]++;
++                pickupsTotal++;
++            }
+         }
+ #endif
+         numActors++;
+@@ -11230,7 +11236,8 @@
+     }
+ 
+     actorwords = getw(fp);  /* total size of actor data, in words */
+-#ifdef _WIN32
++#if defined(_WIN32) || defined(__ANDROID__)
++    levelResultsEnabled = PlatformLevelResults() != 0;
+     memset(mapPickup, 0, sizeof mapPickup);
+     memset(mapContainer, 0, sizeof mapContainer);
+     memset(spawnerPickup, 0, sizeof spawnerPickup);

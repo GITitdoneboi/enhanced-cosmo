@@ -30,8 +30,11 @@
 #endif
 
 #include <SDL3/SDL.h>
-#if defined(__ANDROID__) || defined(COSMO_IOS_APP)
+#if defined(__ANDROID__) || defined(COSMO_IOS_APP) || defined(COSMO_PSP_APP)
 #include <SDL3/SDL_main.h>
+#endif
+#ifdef COSMO_PSP_APP
+#include <psppower.h>
 #endif
 #ifdef __ANDROID__
 #include <jni.h>
@@ -45,7 +48,9 @@
 #include "cosmo/mods.h"
 #include "cosmo/video.h"
 
-#ifdef COSMO_HAVE_EPISODE4
+#if defined(COSMO_PSP_APP)
+#   define EPISODE_COUNT 1
+#elif defined(COSMO_HAVE_EPISODE4)
 #   define EPISODE_COUNT 4
 #else
 #   define EPISODE_COUNT 3
@@ -58,8 +63,13 @@
  * cover the logo it is sitting on. The screen is 25 rows, so this reaches the
  * bottom exactly.
  */
+#ifdef COSMO_HAVE_EPISODE4
+#define MENU_TOP     14
+#define MENU_HEIGHT  11
+#else
 #define MENU_TOP     15
 #define MENU_HEIGHT  10
+#endif
 #define MENU_LEFT     3
 #define MENU_WIDTH   34
 enum { TEXT_GRAY = 7, TEXT_GREEN = 10, TEXT_RED = 12 };
@@ -253,8 +263,7 @@ static void launcher_poll_gamepad(void)
         held[3] = x > deadzone || SDL_GetGamepadButton(launcher_gamepad, SDL_GAMEPAD_BUTTON_DPAD_RIGHT);
         held[4] = SDL_GetGamepadButton(launcher_gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
         held[5] = SDL_GetGamepadButton(launcher_gamepad, SDL_GAMEPAD_BUTTON_EAST) ||
-                  SDL_GetGamepadButton(launcher_gamepad, SDL_GAMEPAD_BUTTON_BACK) ||
-                  SDL_GetGamepadButton(launcher_gamepad, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+                  SDL_GetGamepadButton(launcher_gamepad, SDL_GAMEPAD_BUTTON_BACK);
 
         for (int i = 0; i < 4; ++i) {
             if (held[i] && (!launcher_gamepad_previous[i] ||
@@ -277,10 +286,12 @@ struct episode {
 
 static struct episode episodes[EPISODE_COUNT] = {
     {1, "Forbidden Planet", false},
+#ifndef COSMO_PSP_APP
     {2, "Mad Scientist", false},
     {3, "Secret Lab", false},
+#endif
 #ifdef COSMO_HAVE_EPISODE4
-    {4, "New Episode", false},
+    {4, "Stranded on Earth", false},
 #endif
 };
 
@@ -306,6 +317,7 @@ static const SDL_FRect customise_button = {176, 215, 128, 32};
 
 static SDL_FRect episode_card_rect(int index)
 {
+    if (EPISODE_COUNT == 4) return (SDL_FRect){8 + 117 * index, 64, 112, 132};
     return (SDL_FRect){16 + 152 * index, 64, 144, 132};
 }
 
@@ -367,7 +379,29 @@ static SDL_Texture *load_card_starfield(SDL_Renderer *renderer)
 
 static bool load_episode_art(struct episode_cards *cards, int index, const char *path)
 {
-    SDL_Surface *image = SDL_LoadPNG(path);
+    SDL_Surface *image = NULL;
+    if (episodes[index].number == 4) {
+        /* Decode the installed expansion title directly: art updates need no APK. */
+        Uint8 planes[FULLSCREEN_IMAGE_SIZE];
+        if (group_read(paths_data_dir(), 4, "TITLE4.MNI", planes, sizeof planes) != sizeof planes)
+            return true; /* Import remains available even without expansion data. */
+        image = SDL_CreateSurface(320, 200, SDL_PIXELFORMAT_RGB24);
+        if (image) {
+            Uint8 palette[16][3];
+            for (int i = 0; i < 16; ++i) ega_palette_rgb(i < 8 ? i : i + 8, palette[i]);
+            for (int y = 0; y < 200; ++y) {
+                Uint8 *row = (Uint8 *)image->pixels + y * image->pitch;
+                for (int x = 0; x < 320; ++x) {
+                    unsigned colour = 0, bit = 128u >> (x % 8);
+                    for (unsigned p = 0; p < 4; ++p)
+                        if (planes[p * 8000 + y * 40 + x / 8] & bit) colour |= 1u << p;
+                    memcpy(row + x * 3, palette[colour], 3);
+                }
+            }
+        }
+    } else {
+        image = SDL_LoadPNG(path);
+    }
     if (!image) return false;
     SDL_Surface *grey = SDL_ConvertSurface(image, SDL_PIXELFORMAT_RGBA32);
     SDL_Texture *colour_texture = SDL_CreateTextureFromSurface(cards->renderer, image);
@@ -396,7 +430,7 @@ static bool load_episode_art(struct episode_cards *cards, int index, const char 
 
 static void init_episode_cards(struct episode_cards *cards)
 {
-    if (EPISODE_COUNT != 3) return;
+    if (EPISODE_COUNT != 3 && EPISODE_COUNT != 4) return;
     cards->renderer = SDL_GetRenderer(video_get_window());
     if (!cards->renderer ||
         !SDL_GetRenderLogicalPresentation(cards->renderer, &cards->previous_width,
@@ -487,14 +521,21 @@ static void present_episode_cards(const struct episode_cards *cards, int selecte
 
     for (int i = 0; i < EPISODE_COUNT; i++) {
         SDL_FRect rect = episode_card_rect(i);
-        SDL_FRect art = {rect.x + 4, rect.y + 4, 136, 85};
+        SDL_FRect art = {rect.x + 4, rect.y + 4, rect.w - 8, (rect.w - 8) * 0.625f};
         float center = rect.x + rect.w / 2;
         bool present = episodes[i].present;
         draw_card_panel(renderer, &rect, i == selected);
-        SDL_RenderTexture(renderer, cards->art[i][present ? CARD_ART_COLOUR : CARD_ART_GREYSCALE],
-                          NULL, &art);
+        SDL_Texture *texture = cards->art[i][present ? CARD_ART_COLOUR : CARD_ART_GREYSCALE];
+        if (texture) SDL_RenderTexture(renderer, texture, NULL, &art);
         launcher_rgb(renderer, 0xfff4df);
-        draw_card_label(renderer, center, rect.y + 97, episodes[i].title);
+        if (EPISODE_COUNT == 4) {
+            static const char *first[] = {"Forbidden", "Mad", "Secret Lab", "Stranded on"};
+            static const char *second[] = {"Planet", "Scientist", "", "Earth"};
+            draw_card_label(renderer, center, rect.y + 80, first[i]);
+            draw_card_label(renderer, center, rect.y + 94, second[i]);
+        } else {
+            draw_card_label(renderer, center, rect.y + 97, episodes[i].title);
+        }
         launcher_rgb(renderer, present ? 0xa2f088 : 0xffbe72);
         draw_card_label(renderer, center, rect.y + 113, present ? "Play" : "Import");
     }
@@ -1740,12 +1781,19 @@ static int run_menu(
 static void report_missing_data(void)
 {
     static const char *message =
+#ifdef COSMO_PSP_APP
+        "No Episode 1 data found.\n\n"
+        "Put COSMO1.STN and COSMO1.VOL together beside EBOOT.PBP or in its "
+        "gamedata folder.\n\n"
+        "For PPSSPP, use ms:/CosmoEnhanced or ms:/PSP/GAME/CosmoEnhanced.";
+#else
         "No episode data found.\n\n"
         "The game looks for COSMO1.STN and COSMO1.VOL beside the program, "
         "inside the application bundle, and in the folder it was started "
         "from.\n\n"
         "Episode 1 is shareware and freely available; episodes 2 and 3 are "
         "sold by Apogee.";
+#endif
 
     fprintf(stderr, "cosmo: %s\n", message);
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,
@@ -1766,7 +1814,7 @@ static void report_missing_data(void)
  * vector as const, POSIX does not.
  */
 #if !defined(_WIN32) && !defined(__ANDROID__) && !defined(COSMO_IOS_APP) && \
-    !defined(COSMO_VITA_APP)
+    !defined(COSMO_VITA_APP) && !defined(COSMO_PSP_APP)
 static int replace_process(const char *program, char *argv[])
 {
     return execv(program, argv);
@@ -1775,14 +1823,16 @@ static int replace_process(const char *program, char *argv[])
 
 static int run_episode(int number)
 {
-#if defined(__ANDROID__) || defined(COSMO_IOS_APP) || defined(COSMO_VITA_APP)
+#if defined(__ANDROID__) || defined(COSMO_IOS_APP) || defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
     extern int cosmo_episode_main(int argc, char *argv[]);
     char *episode_argv[] = {"cosmo", NULL};
     int (*episode_main)(int, char **) = cosmo_episode_main;
 #ifdef __ANDROID__
     SDL_SharedObject *module = NULL;
-    if (number == 2 || number == 3) {
-        module = SDL_LoadObject(number == 2 ? "libcosmo2.so" : "libcosmo3.so");
+    if (number >= 2 && number <= EPISODE_COUNT) {
+        char library_name[32];
+        snprintf(library_name, sizeof library_name, "libcosmo%d.so", number);
+        module = SDL_LoadObject(library_name);
         if (module)
             episode_main = (int (*)(int, char **))SDL_LoadFunction(module, "cosmo_episode_main");
         if (!module || !episode_main) {
@@ -1796,7 +1846,9 @@ static int run_episode(int number)
     /* Release the launcher's SDL window before the embedded episode creates
      * its own. Mobile platforms host both entry points in one process. */
     launcher_audio_shutdown();
+#ifndef COSMO_PSP_APP
     video_shutdown();
+#endif
     int result = episode_main(1, episode_argv);
 #ifdef __ANDROID__
     if (module) SDL_UnloadObject(module);
@@ -1915,6 +1967,11 @@ static int run_episode(int number)
 
 int main(int argc, char *argv[])
 {
+#ifdef COSMO_PSP_APP
+    /* Use the supported PSP high-performance clock for software rendering. */
+    scePowerSetClockFrequency(333, 333, 166);
+    paths_psp_set_launch_path(argc > 0 ? argv[0] : NULL);
+#endif
     int found = 0;
     int number = 0;
 

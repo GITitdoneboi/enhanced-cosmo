@@ -1,0 +1,23 @@
+diff --git a/game1.c b/game1.c
+index 7f7b765..ca6775b 100644
+--- a/game1.c
++++ b/game1.c
+@@ -11744,6 +11744,8 @@ void InnerMain(int argc, char *argv[])
+ 
+     Startup();
+ 
++    /* Static menus must always render live EGA pages, never cached gameplay. */
++    PlatformSetMotionInterpolationPaused(1);
+     for (;;) {
+         secretLevelPractice = false;
+         demoState = TitleLoop();
+@@ -11756,7 +11758,9 @@ void InnerMain(int argc, char *argv[])
+         }
+ 
+         isInGame = true;
++        PlatformSetMotionInterpolationPaused(0);
+         GameLoop(demoState);
++        PlatformSetMotionInterpolationPaused(1);
+         isInGame = false;
+ #ifdef COSMO_TOUCH_PREVIEW
+         PlatformSetTouchContext(TOUCH_MENU);

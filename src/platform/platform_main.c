@@ -18,6 +18,10 @@
 #include <string.h>
 
 #include <SDL3/SDL.h>
+#ifdef COSMO_PSP_APP
+#include <pspthreadman.h>
+#include <pspctrl.h>
+#endif
 #ifdef __ANDROID__
 #include <jni.h>
 #include "cosmo/font.h"
@@ -119,6 +123,10 @@ enum game_sound_number {
 static SDL_AtomicInt game_running;
 static SDL_AtomicInt haptic_pending;
 static SDL_AtomicInt game_settings_open;
+static SDL_AtomicInt level_select_menu_open;
+static SDL_AtomicInt level_select_request;
+/* SDL-thread latch prevents repeat openings while the chord is held. */
+static bool level_select_chord_latched;
 static uint16_t camera_scroll_x, camera_scroll_y;
 static bool camera_backdrop_x, camera_backdrop_y;
 static unsigned camera_frame_ticks;
@@ -160,6 +168,18 @@ int PlatformPlayMP3Sound(unsigned sound_number)
     return mods_sound_override(sound_number,path,sizeof path) &&
            audio_sound_play_asset(path);
 }
+
+#ifdef COSMO_PSP_APP
+static int psp_wav_handles[COSMO_SOUND_ASSET_COUNT + 1];
+int PlatformTryPspWav(unsigned sound_number, unsigned priority)
+{
+    if (sound_number > COSMO_SOUND_ASSET_COUNT) return 0;
+    const bool critical = sound_number == SND_PLAYER_HURT ||
+                          sound_number == SND_PLAYER_DEATH ||
+                          sound_number == SND_DOOR_UNLOCK;
+    return audio_psp_play_wav(psp_wav_handles[sound_number], priority, critical);
+}
+#endif
 
 void PlatformHapticSound(unsigned sound_number)
 {
@@ -237,6 +257,9 @@ void PlatformHapticMenuInput(uint8_t scancode)
 
 void PlatformStopMP3Sound(void)
 {
+#ifdef COSMO_PSP_APP
+    audio_psp_stop_wavs();
+#endif
     audio_sound_stop_mp3();
 }
 
@@ -286,6 +309,11 @@ int PlatformShieldMode(void)
 int PlatformTurboMode(void)
 {
     return mods_feature_enabled(MOD_TURBO_MODE);
+}
+
+int PlatformLevelResults(void)
+{
+    return mods_feature_enabled(MOD_LEVEL_RESULTS);
 }
 
 void PlatformRecolorPlayer(uint8_t *tiles, unsigned size)
@@ -427,6 +455,46 @@ enum { GAMEPAD_ACTION_COUNT = 9 };
 static bool gamepad_action_held[GAMEPAD_ACTION_COUNT + TOUCH_BUTTON_COUNT + 1];
 static uint8_t gamepad_action_code[GAMEPAD_ACTION_COUNT + TOUCH_BUTTON_COUNT + 1];
 static SDL_Gamepad *gamepad;
+/* Prompt state is published by the SDL thread and read by the game thread. */
+static SDL_AtomicInt gamepad_prompt_mode;
+static SDL_AtomicInt menu_input_depth;
+
+int PlatformMenuInputMode(void)
+{
+#if defined(COSMO_VITA_APP) || defined(COSMO_PSP_APP)
+    return 3; /* native PlayStation controls */
+#else
+    int mode = SDL_GetAtomicInt(&gamepad_prompt_mode);
+    if (mode) return mode;
+#ifdef COSMO_TOUCH_PREVIEW
+    return 1; /* touch controls, not a PC keyboard */
+#else
+    return 0; /* keyboard */
+#endif
+#endif
+}
+
+char *PlatformMenuText(char *keyboard, char *touch, char *pad, char *ps, char *nintendo)
+{
+    switch (PlatformMenuInputMode()) {
+    case 1: return touch;
+    case 2: return pad;
+    case 3: return ps;
+    case 4: return nintendo;
+    default: return keyboard;
+    }
+}
+
+static void update_gamepad_prompt_mode(void)
+{
+    int mode = 0;
+    if (gamepad) {
+        SDL_GamepadButtonLabel south = SDL_GetGamepadButtonLabel(gamepad, SDL_GAMEPAD_BUTTON_SOUTH);
+        mode = south == SDL_GAMEPAD_BUTTON_LABEL_CROSS ? 3 :
+               south == SDL_GAMEPAD_BUTTON_LABEL_B ? 4 : 2;
+    }
+    SDL_SetAtomicInt(&gamepad_prompt_mode, mode);
+}
 static bool gamepad_scan_done;
 static bool window_focused = true;
 static bool trace_input;
@@ -510,6 +578,8 @@ static void release_gamepad_actions(void)
 {
     for (int i = 0; i < GAMEPAD_ACTION_COUNT; ++i)
         gamepad_action(i, gamepad_action_code[i], false);
+    level_select_chord_latched = false;
+    SDL_SetAtomicInt(&level_select_request, 0);
 }
 
 #ifdef __ANDROID__
@@ -722,6 +792,7 @@ static void gamepad_open_first(void)
         }
     }
     SDL_free(ids);
+    update_gamepad_prompt_mode();
     if (gamepad) SDL_Log("Controller connected: %s", SDL_GetGamepadName(gamepad));
 }
 
@@ -730,6 +801,7 @@ static void gamepad_close(void)
     release_gamepad_actions();
     if (gamepad) SDL_CloseGamepad(gamepad);
     gamepad = NULL;
+    update_gamepad_prompt_mode();
 }
 
 static bool gamepad_button(SDL_GamepadButton button)
@@ -742,8 +814,70 @@ void PlatformSetGameSettingsOpen(int open)
     SDL_SetAtomicInt(&game_settings_open, open);
 }
 
+void PlatformSetLevelSelectMenuOpen(int open)
+{
+    SDL_SetAtomicInt(&level_select_menu_open, open);
+    if (!open) SDL_SetAtomicInt(&level_select_request, 0);
+}
+
+int PlatformTakeLevelSelectRequest(void)
+{
+    return SDL_GetAtomicInt(&level_select_menu_open) &&
+           SDL_SetAtomicInt(&level_select_request, 0);
+}
+
+/* Shoulder buttons are reserved for the secret chord, never Escape. */
+static void update_level_select_chord(void)
+{
+    const bool l1 = gamepad_button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER);
+    const bool r1 = gamepad_button(SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER);
+#ifdef COSMO_VITA_APP
+    /* Vita has two shoulder buttons, so use Square and Triangle too. */
+    const bool l2 = gamepad_button(SDL_GAMEPAD_BUTTON_WEST);
+    const bool r2 = gamepad_button(SDL_GAMEPAD_BUTTON_NORTH);
+#else
+    const bool l2 = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER) > 16384;
+    const bool r2 = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) > 16384;
+#endif
+
+    if (!l1 && !r1 && !l2 && !r2)
+        level_select_chord_latched = false;
+
+    if (SDL_GetAtomicInt(&level_select_menu_open) &&
+        l1 && l2 && r1 && r2 && !level_select_chord_latched) {
+        level_select_chord_latched = true;
+        SDL_SetAtomicInt(&level_select_request, 1);
+    }
+}
+
 static void update_gamepad(bool focused)
 {
+#ifdef COSMO_PSP_APP
+    SceCtrlData pad = {0};
+    sceCtrlPeekBufferPositive(&pad, 1);
+    (void)focused;
+    gamepad_action(0, scancodeWest, (pad.Buttons & PSP_CTRL_LEFT) || pad.Lx < 80);
+    gamepad_action(1, scancodeEast, (pad.Buttons & PSP_CTRL_RIGHT) || pad.Lx > 175);
+    gamepad_action(2, scancodeNorth, (pad.Buttons & PSP_CTRL_UP) || pad.Ly < 80);
+    gamepad_action(3, scancodeSouth, (pad.Buttons & PSP_CTRL_DOWN) || pad.Ly > 175);
+    gamepad_action(4, scancodeJump, (pad.Buttons & PSP_CTRL_CROSS) != 0);
+    bool psp_menu = SDL_GetAtomicInt(&game_settings_open) != 0 ||
+                    SDL_GetAtomicInt(&menu_input_depth) > 0;
+    uint8_t psp_east_code = psp_menu ? 0x01 : scancodeBomb;
+    if (gamepad_action_held[5]) psp_east_code = gamepad_action_code[5];
+    gamepad_action(5, psp_east_code, (pad.Buttons & PSP_CTRL_CIRCLE) != 0);
+    gamepad_action(6, scancodeJump == 0x39 ? 0 : 0x39, (pad.Buttons & PSP_CTRL_CROSS) != 0);
+    gamepad_action(7, 0x3B, (pad.Buttons & PSP_CTRL_START) != 0);
+    gamepad_action(8, 0x01, (pad.Buttons & PSP_CTRL_SELECT) != 0);
+    const unsigned chord = PSP_CTRL_LTRIGGER | PSP_CTRL_RTRIGGER | PSP_CTRL_SQUARE | PSP_CTRL_TRIANGLE;
+    if (!(pad.Buttons & chord)) level_select_chord_latched = false;
+    if (SDL_GetAtomicInt(&level_select_menu_open) &&
+        (pad.Buttons & chord) == chord && !level_select_chord_latched) {
+        level_select_chord_latched = true;
+        SDL_SetAtomicInt(&level_select_request, 1);
+    }
+    return;
+#endif
     bool west = false, east = false, north = false, south = false;
     if (!gamepad) gamepad_open_first();
     if (!gamepad || !focused) {
@@ -764,9 +898,10 @@ static void update_gamepad(bool focused)
     gamepad_action(2, scancodeNorth, north);
     gamepad_action(3, scancodeSouth, south);
     gamepad_action(4, scancodeJump, gamepad_button(SDL_GAMEPAD_BUTTON_SOUTH));
-    bool in_settings = SDL_GetAtomicInt(&game_settings_open) != 0;
-    uint8_t east_button_code = in_settings ? 0x01 : scancodeBomb;
-    /* Leaving settings while B is still down must not also press Bomb. */
+    bool in_menu = SDL_GetAtomicInt(&game_settings_open) != 0 ||
+                   SDL_GetAtomicInt(&menu_input_depth) > 0;
+    uint8_t east_button_code = in_menu ? 0x01 : scancodeBomb;
+    /* Leaving a menu while Back is still held must not drop a bomb. */
     if (gamepad_action_held[5]) east_button_code = gamepad_action_code[5];
     gamepad_action(5, east_button_code, gamepad_button(SDL_GAMEPAD_BUTTON_EAST));
     /* A also confirms title and menu prompts. */
@@ -774,8 +909,9 @@ static void update_gamepad(bool focused)
                    gamepad_button(SDL_GAMEPAD_BUTTON_SOUTH));
     /* Start opens the same in-game menu as F1. */
     gamepad_action(7, 0x3B, gamepad_button(SDL_GAMEPAD_BUTTON_START));
-    /* Left shoulder acts as Escape in menus. */
-    gamepad_action(8, 0x01, !in_settings && gamepad_button(SDL_GAMEPAD_BUTTON_LEFT_SHOULDER));
+    update_level_select_chord();
+    /* Select/View is Escape, never a shoulder button. */
+    gamepad_action(8, 0x01, gamepad_button(SDL_GAMEPAD_BUTTON_BACK));
 }
 
 static Uint16 boost_rumble(Uint16 strength)
@@ -877,6 +1013,7 @@ void PlatformSetCameraPosition(uint16_t scroll_x, uint16_t scroll_y,
 
 void PlatformSetMotionInterpolationPaused(int paused)
 {
+    SDL_AddAtomicInt(&menu_input_depth, paused ? 1 : -1);
 #ifdef COSMO_TOUCH_PREVIEW
     SDL_AddAtomicInt(&touch_pause_depth, paused ? 1 : -1);
 #endif
@@ -924,7 +1061,7 @@ static void screenshots_update(uint32_t elapsed_ms)
         char path[512];
 
         snprintf(path, sizeof path, "%s-%ums.png",
-                 shot_prefix, shot_times[shot_next]);
+                 shot_prefix, (unsigned)shot_times[shot_next]);
 
         if (video_write_png(path, 2)) {
             printf("screenshot: %s\n", path);
@@ -939,12 +1076,28 @@ static void screenshots_update(uint32_t elapsed_ms)
 /* Threads                                                                   */
 /* ------------------------------------------------------------------------ */
 
+#ifdef COSMO_PSP_APP
+/* Polling loops keep their original timer/key condition, but do not burn
+ * render time while waiting for the next tick or input transition. */
+void cosmo_psp_idle(void)
+{
+    sceKernelDelayThread(1000);
+}
+#endif
+
 static int SDLCALL game_thread(void *data)
 {
     char *game_argv[] = {data, NULL};
 
     /* paths_init() sets the working directory for the original DOS code.
      * An extra argument would be interpreted as a separate save directory. */
+#ifdef COSMO_PSP_APP
+    /* The PIT thread rotates this priority queue to time-slice DOS busy waits. */
+    sceKernelChangeThreadPriority(0, 32);
+#endif
+#ifdef COSMO_PSP_PROFILE
+    SDL_Log("PSP_PROFILE game thread started");
+#endif
     InnerMain(1, game_argv);
 
     /*
@@ -972,6 +1125,10 @@ static int SDLCALL timer_thread(void *unused)
     uint64_t next_debug = now;
     uint64_t tick_attempts = 0, tick_delivered = 0;
     bool debug_enabled = SDL_getenv("COSMO_DEBUG") != NULL;
+#ifdef COSMO_PSP_APP
+    /* Higher priority is required for emulated DOS timer interrupts. */
+    sceKernelChangeThreadPriority(0, 24);
+#endif
 
     (void)unused;
     while (SDL_GetAtomicInt(&game_running)) {
@@ -1006,7 +1163,21 @@ static int SDLCALL timer_thread(void *unused)
             if (now >= next_tick) next_tick = now + period;
         }
 
+#ifdef COSMO_PSP_APP
+        /* Sleep until the next PIT deadline instead of waking 4000 times
+         * per second. Bound the delay so a newly reprogrammed divisor is
+         * picked up promptly; do not alter the tick accumulation itself. */
+        now = SDL_GetPerformanceCounter();
+        uint64_t remaining = next_tick > now ? next_tick - now : 0;
+        uint64_t us = remaining * 1000000ULL / freq;
+        unsigned delay = (unsigned)(us > 100 ? us - 100 : 100);
+        /* PSP threads at the same priority do not preempt one another by
+         * default. Rotate the presentation/input/game queue before sleeping. */
+        sceKernelRotateThreadReadyQueue(32);
+        sceKernelDelayThread(SDL_min(delay, 2000u));
+#else
         SDL_DelayNS(250000);
+#endif
     }
     return 0;
 }
@@ -1102,7 +1273,6 @@ int main(int argc, char *argv[])
 
     bool widescreen = mods_feature_enabled(MOD_WIDESCREEN);
 #ifdef COSMO_TOUCH_PREVIEW
-    widescreen = true;
     SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
     PlatformLoadTouchControls();
@@ -1124,27 +1294,56 @@ int main(int argc, char *argv[])
     /* Silence is survivable; a missing audio device must not stop the game. */
     if (audio_init()) {
         /* Decode enabled sound replacements before the first gameplay cue. */
+#ifdef COSMO_PSP_APP
+        SDL_memset(psp_wav_handles, 0, sizeof psp_wav_handles);
+        unsigned preloaded = 0;
+#endif
         for (unsigned sound = 1; sound <= COSMO_SOUND_ASSET_COUNT; ++sound) {
             char path[1024];
-            if (mods_sound_override(sound, path, sizeof path))
+            if (mods_sound_override(sound, path, sizeof path)) {
+#ifdef COSMO_PSP_APP
+                psp_wav_handles[sound] = audio_psp_preload_wav(path);
+                if (psp_wav_handles[sound]) { ++preloaded; continue; }
+#endif
                 (void)audio_sound_preload_asset(path);
+            }
         }
+#ifdef COSMO_PSP_APP
+        SDL_Log("Cosmo PSP: preloaded %u WAV sound effects", preloaded);
+#endif
     }
 
+    SDL_SetAtomicInt(&menu_input_depth, 0);
+#ifdef COSMO_TOUCH_PREVIEW
+    SDL_SetAtomicInt(&touch_pause_depth, 0);
+#endif
+#ifndef COSMO_PSP_APP
+    gamepad_open_first();
+#endif
     SDL_SetAtomicInt(&game_running, 1);
 
     timer = SDL_CreateThread(timer_thread, "cosmo-pit", NULL);
     if (!timer) {
         SDL_SetAtomicInt(&game_running, 0);
-        fprintf(stderr, "SDL_CreateThread (PIT): %s\n", SDL_GetError());
+        SDL_Log("SDL_CreateThread (PIT): %s", SDL_GetError());
         return 1;
     }
 
+#ifdef COSMO_PSP_APP
+    SDL_PropertiesID props = SDL_CreateProperties();
+    SDL_SetStringProperty(props, SDL_PROP_THREAD_CREATE_NAME_STRING, "cosmo-game");
+    SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_ENTRY_FUNCTION_POINTER, (void *)game_thread);
+    SDL_SetPointerProperty(props, SDL_PROP_THREAD_CREATE_USERDATA_POINTER, argv[0]);
+    SDL_SetNumberProperty(props, SDL_PROP_THREAD_CREATE_STACKSIZE_NUMBER, 512 * 1024);
+    thread = SDL_CreateThreadWithProperties(props);
+    SDL_DestroyProperties(props);
+#else
     thread = SDL_CreateThread(game_thread, "cosmo-game", argv[0]);
+#endif
     if (!thread) {
         SDL_SetAtomicInt(&game_running, 0);
         SDL_WaitThread(timer, NULL);
-        fprintf(stderr, "SDL_CreateThread: %s\n", SDL_GetError());
+        SDL_Log("SDL_CreateThread (game): %s", SDL_GetError());
         return 1;
     }
 
@@ -1189,6 +1388,7 @@ int main(int argc, char *argv[])
             } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
                 if (!gamepad) {
                     gamepad = SDL_OpenGamepad(event.gdevice.which);
+                    update_gamepad_prompt_mode();
                     if (gamepad)
                         SDL_Log("Controller connected: %s", SDL_GetGamepadName(gamepad));
                 }
@@ -1247,6 +1447,10 @@ int main(int argc, char *argv[])
         drain_scancodes();
 
         video_present();
+#ifdef COSMO_PSP_APP
+        /* Ensure the lower-priority game thread has a scheduling window. */
+        sceKernelDelayThread(1000);
+#endif
         screenshots_update((uint32_t)(SDL_GetTicks() - start_ms));
         if (!input_script_active()) reconcile_held_keys();
     }

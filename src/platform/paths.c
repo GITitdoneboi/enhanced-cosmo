@@ -81,6 +81,7 @@ static bool group_path(char *dest, size_t size, const char *dir, int episode,
  * the programs are in Contents/MacOS. Reading the first as though it were the
  * second is how the launcher came to look for the episodes among the artwork.
  */
+#ifndef COSMO_PSP_APP
 static void resolve_program_dir(const char *base)
 {
     static const char RESOURCES[] = "/Contents/Resources";
@@ -152,6 +153,8 @@ static bool dir_is_writable(const char *dir)
     return true;
 }
 
+#endif
+
 static bool copy_file(const char *from, const char *to)
 {
     size_t size = 0;
@@ -166,6 +169,7 @@ static bool copy_file(const char *from, const char *to)
 }
 
 /* Copy an episode's group files between directories, if they are not there. */
+#ifndef COSMO_PSP_APP
 static void copy_episode(const char *from, const char *to, int episode)
 {
     size_t i;
@@ -234,9 +238,98 @@ static int shipped_locations(char slots[][MAX_PATH_LEN])
     return count;
 }
 
+
+#endif
+
+#ifdef COSMO_PSP_APP
+/* SDL's PSP base path is just getcwd(), not the loaded PBP path. PPSSPP
+ * can boot an EBOOT from the Memory Stick root as well as PSP/GAME. */
+static char psp_launch_dir[MAX_PATH_LEN];
+static bool psp_paths_ready;
+
+void paths_psp_set_launch_path(const char *argv0)
+{
+    const char *slash;
+    size_t len;
+    if (!argv0 || !(slash = strrchr(argv0, '/'))) return;
+    len = (size_t)(slash - argv0);
+    if (!len || len >= sizeof psp_launch_dir) return;
+    if (!strchr(argv0, ':') && argv0[0] != '/') {
+        char cwd[MAX_PATH_LEN], relative[MAX_PATH_LEN];
+        if (!getcwd(cwd, sizeof cwd)) return;
+        memcpy(relative, argv0, len);
+        relative[len] = '\0';
+        if (!path_join(psp_launch_dir, sizeof psp_launch_dir, cwd, relative))
+            psp_launch_dir[0] = '\0';
+    } else {
+        memcpy(psp_launch_dir, argv0, len);
+        psp_launch_dir[len] = '\0';
+    }
+}
+
+static bool psp_try_root(const char *root)
+{
+    char clean[MAX_PATH_LEN], nested[MAX_PATH_LEN];
+    size_t len;
+    if (!root || !*root || !path_copy(clean, sizeof clean, root)) return false;
+    len = strlen(clean);
+    while (len > 1 && clean[len - 1] == '/') clean[--len] = '\0';
+    /* PSP absolute file names need a device prefix. Relative candidates
+     * must not survive a subsequent chdir with a duplicated subfolder. */
+    if (!strchr(clean, ':')) return false;
+
+    static const char *const subdirs[] = {"", "gamedata"};
+    for (size_t i = 0; i < SDL_arraysize(subdirs); ++i) {
+        if (i && !path_join(nested, sizeof nested, clean, subdirs[i])) continue;
+        const char *candidate = i ? nested : clean;
+        if (!group_episode_present(candidate, 1)) continue;
+        if (change_dir(candidate) != 0) {
+            SDL_Log("Cosmo PSP: archives found at %s but chdir failed", candidate);
+            continue;
+        }
+        if (!path_copy(data_dir, sizeof data_dir, candidate) ||
+            !path_copy(write_dir, sizeof write_dir, candidate) ||
+            !path_copy(program_dir, sizeof program_dir, clean) ||
+            !path_copy(install_dir, sizeof install_dir, clean)) return false;
+        psp_paths_ready = true;
+        SDL_Log("Cosmo PSP: data=%s; installation=%s", data_dir, install_dir);
+        return true;
+    }
+    return false;
+}
+
+static bool psp_find_paths(void)
+{
+    /* The embedded episode calls paths_init again after the launcher. Do
+     * not lose the install root if we have already entered gamedata/. */
+    if (psp_paths_ready && group_episode_present(data_dir, 1) &&
+        change_dir(data_dir) == 0) return true;
+
+    char cwd[MAX_PATH_LEN];
+    const char *current = getcwd(cwd, sizeof cwd);
+    if (psp_try_root(psp_launch_dir) || psp_try_root(current) ||
+        psp_try_root(SDL_GetBasePath())) return true;
+
+    static const char *const known[] = {
+        "ms0:/CosmoEnhanced",
+        "ms0:/PSP/GAME/CosmoEnhanced",
+        "ef0:/PSP/GAME/CosmoEnhanced",
+        "ms0:/PSP/GAME/CosmoEnhanced-Optimized"
+    };
+    for (size_t i = 0; i < SDL_arraysize(known); ++i)
+        if (psp_try_root(known[i])) return true;
+
+    SDL_Log("Cosmo PSP: episode archives not found; launch=%s; cwd=%s",
+            psp_launch_dir, current ? current : "(unavailable)");
+    return false;
+}
+#endif
+
 bool paths_init(void)
 {
-#ifdef __ANDROID__
+#ifdef COSMO_PSP_APP
+    return psp_find_paths();
+#elif defined(__ANDROID__)
     const char *internal = SDL_GetAndroidInternalStoragePath();
 
     if (!internal || !path_copy(data_dir, sizeof data_dir, internal) ||

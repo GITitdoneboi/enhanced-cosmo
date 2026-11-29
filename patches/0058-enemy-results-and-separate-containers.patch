@@ -1,0 +1,472 @@
+diff --git a/game1.c b/game1.c
+--- a/game1.c
++++ b/game1.c
+@@ -5797,7 +5797,55 @@
+ static byte mapPickup[MAX_ACTORS], spawnerPickup[MAX_SPAWNERS], incomingPickup;
+ static byte mapContainer[MAX_ACTORS];
+ static unsigned itemTotal[ITEM_TYPES], itemFound[ITEM_TYPES];
+-static unsigned boxesTotal, boxesBroken, pickupsTotal, pickupsFound;
++static unsigned boxesTotal, boxesBroken, barrelsTotal, barrelsDestroyed, pickupsTotal, pickupsFound;
++static const struct {
++    word sprite;
++    const char *name;
++} enemyTypes[] = {
++    {SPR_CABBAGE, "Cabbage"},
++    {SPR_GHOST, "Ghost"},
++    {SPR_MOON, "Moon"},
++    {SPR_HEART_PLANT, "Heart plant"},
++    {SPR_BABY_GHOST, "Baby ghost"},
++    {SPR_JUMPING_BULLET, "Jumping bullet"},
++    {SPR_SHARP_ROBOT_FLOOR, "Sharp robot"},
++    {SPR_SHARP_ROBOT_CEIL, "Ceiling robot"},
++    {SPR_CLAM_PLANT, "Clam plant"},
++    {SPR_PARACHUTE_BALL, "Parachute ball"},
++    {SPR_SPARK, "Spark"},
++    {SPR_EYE_PLANT, "Eye plant"},
++    {SPR_RED_JUMPER, "Red jumper"},
++    {SPR_SUCTION_WALKER, "Suction walker"},
++    {SPR_SPIT_WALL_PLANT_E, "Wall plant"},
++    {SPR_SPIT_WALL_PLANT_W, "Wall plant"},
++    {SPR_SPITTING_TURRET, "Turret"},
++    {SPR_RED_CHOMPER, "Red chomper"},
++    {SPR_PINK_WORM, "Pink worm"},
++    {SPR_PUSHER_ROBOT, "Pusher robot"},
++    {SPR_SENTRY_ROBOT, "Sentry robot"},
++    {SPR_DRAGONFLY, "Dragonfly"},
++    {SPR_BIRD, "Bird"},
++    {SPR_BOSS, "Boss"},
++};
++#define ENEMY_TYPES (sizeof enemyTypes / sizeof enemyTypes[0])
++static byte mapEnemy[MAX_ACTORS], spawnerEnemy[MAX_SPAWNERS], incomingEnemy;
++static unsigned enemyTotal[ENEMY_TYPES], enemyDefeated[ENEMY_TYPES];
++
++static byte EnemyType(word sprite)
++{
++    unsigned i;
++    for (i = 0; i < ENEMY_TYPES; ++i)
++        if (enemyTypes[i].sprite == sprite) return i + 1;
++    return 0;
++}
++
++static void RecordEnemy(word index)
++{
++    byte type = mapEnemy[index];
++    if (!type || demoState != DEMO_STATE_NONE) return;
++    mapEnemy[index] = 0;
++    enemyDefeated[type - 1]++;
++}
+ 
+ static word ContainerPickupSprite(word actor)
+ {
+@@ -5865,7 +5913,7 @@
+     FILE *fp;
+     bbool saved = true;
+ 
+-    if (demoState != DEMO_STATE_NONE || (!total && !boxesTotal)) return;
++    if (demoState != DEMO_STATE_NONE || (!total && !boxesTotal && !barrelsTotal)) return;
+     for (count = 0; count < ITEM_TYPES; ++count)
+         if (itemTotal[count]) listed[entries++] = count;
+     snprintf(filename, sizeof filename, "COSMO%d-items-%u.txt", EPISODE, (unsigned)levelNum);
+@@ -5906,7 +5954,7 @@
+                       more ? "Enter or A: Next   Esc: Skip" : "Enter or A: Continue");
+         snprintf(line, sizeof line, "Items %u of %u    Best %u of %u", found, total, best, total);
+         DrawTextLine(3, 3, line);
+-        snprintf(line, sizeof line, "Boxes broken %u of %u", boxesBroken, boxesTotal);
++        snprintf(line, sizeof line, "Boxes %u of %u  Barrels %u of %u", boxesBroken, boxesTotal, barrelsDestroyed, barrelsTotal);
+         DrawTextLine(3, 4, line);
+         for (count = first; count < entries && count < first + perPage; ++count) {
+             unsigned item = listed[count], slot = count - first;
+@@ -5935,6 +5983,68 @@
+     } while (true);
+     FadeOut();
+ }
++
++static void ShowEnemyResults(void)
++{
++    const unsigned perPage = 6;
++    unsigned entries = 0, page = 0, found = 0, total = 0, i;
++    byte listed[ENEMY_TYPES];
++    char line[48];
++
++    if (demoState != DEMO_STATE_NONE) return;
++    for (i = 0; i < ENEMY_TYPES; ++i) {
++        if (enemyTotal[i]) listed[entries++] = i;
++        found += enemyDefeated[i];
++        total += enemyTotal[i];
++    }
++    if (!total) return;
++
++    FadeOut();
++#ifdef COSMO_WIDESCREEN
++    ClearWideTerrain();
++#endif
++    SelectDrawPage(0);
++    SelectActivePage(0);
++    ClearScreen();
++    do {
++        unsigned first = page * perPage;
++        bbool more = first + perPage < entries;
++        byte key;
++        UnfoldTextFrame(1, 23, 38, "Enemies Defeated",
++                      more ? "Enter or A: Next   Esc: Skip" : "Enter or A: Continue");
++        snprintf(line, sizeof line, "Defeated %u of %u", found, total);
++        DrawTextLine(3, 3, line);
++        for (i = first; i < entries && i < first + perPage; ++i) {
++            unsigned item = listed[i], slot = i - first;
++            word sprite = enemyTypes[item].sprite;
++            word dimensions = actorInfoData[sprite];
++            word tileWidth = actorInfoData[dimensions + 1], tileHeight = actorInfoData[dimensions];
++            word x = 3 + (slot % 2) * 18;
++            word rowTop = 5 + (slot / 2) * 5;
++            snprintf(line, sizeof line, "%u of %u", enemyDefeated[item], enemyTotal[item]);
++            if (tileWidth <= 7 && tileHeight <= 5 && tileHeight > 0) {
++                DrawSprite(sprite, 0, x, rowTop + (tileHeight + 3) / 2, DRAW_MODE_ABSOLUTE);
++                DrawTextLine(x + 8, rowTop + 2, line);
++            } else {
++                /* Large enemies have a readable text fallback instead of clipping. */
++                DrawTextLine(x, rowTop + 1, (char *)enemyTypes[item].name);
++                DrawTextLine(x, rowTop + 3, line);
++            }
++        }
++        if (found == total) DrawTextLine(3, 21, "All enemies defeated!");
++        if (entries > perPage) {
++            snprintf(line, sizeof line, "%u of %u", page + 1, (entries + perPage - 1) / perPage);
++            DrawTextLine(29, 21, line);
++        }
++        if (page == 0) FadeIn();
++        do {
++            key = WaitSpinner(36, 21);
++        } while (key != SCANCODE_ESC && key != SCANCODE_ENTER && key != SCANCODE_SPACE);
++        if (key == SCANCODE_ESC || !more) break;
++        ++page;
++    } while (true);
++    FadeOut();
++}
+ #endif
+ 
+ static bbool NewActorAtIndex(word index, word actor_type, word x, word y)
+@@ -5942,6 +6052,7 @@
+     /* This is probably to save having to pass this 240+ times below. */
+ #ifdef _WIN32
+     mapPickup[index] = incomingPickup;
++    mapEnemy[index] = incomingEnemy;
+     mapContainer[index] = 0;
+ #endif
+     nextActorIndex = index;
+@@ -7029,6 +7140,7 @@
+ 
+ #ifdef _WIN32
+         spawnerPickup[i] = incomingPickup;
++        spawnerEnemy[i] = incomingEnemy;
+ #endif
+         ++previewSpawnerIdentity[i];
+         sp->actor = actor_type;
+@@ -7072,10 +7184,12 @@
+         ) {
+ #ifdef _WIN32
+             incomingPickup = spawnerPickup[i];
++            incomingEnemy = spawnerEnemy[i];
+ #endif
+             NewActor(sp->actor, sp->x, sp->y + 1);
+ #ifdef _WIN32
+             incomingPickup = 0;
++            incomingEnemy = 0;
+ #endif
+             DrawPreviewSpawner(i, sp, sp->y + 1, DRAW_MODE_NORMAL);
+             sp->actor = ACT_BASKET_NULL;
+@@ -7083,10 +7197,12 @@
+         } else if (sp->age == 11) {
+ #ifdef _WIN32
+             incomingPickup = spawnerPickup[i];
++            incomingEnemy = spawnerEnemy[i];
+ #endif
+             NewActor(sp->actor, sp->x, sp->y);
+ #ifdef _WIN32
+             incomingPickup = 0;
++            incomingEnemy = 0;
+ #endif
+             DrawPreviewSpawner(i, sp, sp->y, DRAW_MODE_FLIPPED);
+             sp->actor = ACT_BASKET_NULL;
+@@ -7408,15 +7524,19 @@
+ 
+ #ifdef _WIN32
+     if (mapContainer[index]) {
+-        boxesBroken++;
++        if (mapContainer[index] == 2) barrelsDestroyed++;
++        else boxesBroken++;
+         mapContainer[index] = 0;
+         incomingPickup = mapPickup[index];
++        incomingEnemy = mapEnemy[index];
+         mapPickup[index] = 0;
++        mapEnemy[index] = 0;
+     }
+ #endif
+     NewSpawner(act->data1, act->x + 1, act->y);
+ #ifdef _WIN32
+     incomingPickup = 0;
++    incomingEnemy = 0;
+ #endif
+ 
+     if (numBarrels == 1) {
+@@ -7495,6 +7615,9 @@
+             nextDrawMode = DRAW_MODE_WHITE;
+             act->data1--;
+             if (act->data1 == 0) {
++#ifdef _WIN32
++                RecordEnemy(index);
++#endif
+                 act->dead = true;
+                 AddScoreForSprite(SPR_CABBAGE);
+                 NewPounceDecoration(act->x, act->y);
+@@ -7523,6 +7646,9 @@
+             act->data5--;
+             nextDrawMode = DRAW_MODE_WHITE;
+             if (act->data5 == 0) {
++#ifdef _WIN32
++                RecordEnemy(index);
++#endif
+                 act->dead = true;
+                 if (sprite_type == SPR_GHOST) {
+                     NewActor(ACT_BABY_GHOST, act->x, act->y);
+@@ -7541,6 +7667,9 @@
+     case SPR_BIRD:
+         if (act->hurtcooldown == 0 && TryPounce(7)) {
+             StartSound(SND_PLAYER_POUNCE);
++#ifdef _WIN32
++            RecordEnemy(index);
++#endif
+             act->dead = true;
+             NewPounceDecoration(act->x, act->y);
+             AddScoreForSprite(act->sprite);
+@@ -7571,6 +7700,9 @@
+             if (act->data5 > 0) act->data5--;
+             if (act->data5 == 0) {
+                 NewPounceDecoration(act->x, act->y);
++#ifdef _WIN32
++                RecordEnemy(index);
++#endif
+                 act->dead = true;
+                 if (act->data1 > 0) {
+                     AddScore(3200);
+@@ -7604,6 +7736,9 @@
+             if (act->data5 == 0) {
+                 NewActor(ACT_STAR_FLOAT, act->x, act->y);
+                 NewPounceDecoration(act->x, act->y);
++#ifdef _WIN32
++                RecordEnemy(index);
++#endif
+                 act->dead = true;
+                 return true;
+             }
+@@ -7624,6 +7759,9 @@
+                 act->data5--;
+             }
+             if (act->data5 == 0 || sprite_type == SPR_RED_CHOMPER) {
++#ifdef _WIN32
++                RecordEnemy(index);
++#endif
+                 act->dead = true;
+                 AddScoreForSprite(act->sprite);
+                 NewPounceDecoration(act->x, act->y);
+@@ -7639,6 +7777,9 @@
+             AddScoreForSprite(SPR_PINK_WORM);
+             StartSound(SND_PLAYER_POUNCE);
+             NewPounceDecoration(act->x, act->y);
++#ifdef _WIN32
++            RecordEnemy(index);
++#endif
+             act->dead = true;
+             NewActor(ACT_PINK_WORM_SLIME, act->x, act->y);
+             return true;
+@@ -7765,6 +7906,9 @@
+ #endif
+         NewDecoration(SPR_SPARKLE_LONG, 8, x, y, DIR8_NONE, 1);
+         gameStars++;
++#ifdef _WIN32
++        RecordEnemy(index);
++#endif
+         act->dead = true;
+         StartSound(SND_BIG_PRIZE);
+         AddScoreForSprite(sprite_type);
+@@ -7792,6 +7936,9 @@
+     case SPR_50:  /* " " " ACT_PYRAMID_FLOOR " " " */
+         HurtPlayer();
+         if (act->sprite == SPR_PROJECTILE) {
++#ifdef _WIN32
++            RecordEnemy(index);
++#endif
+             act->dead = true;
+         }
+         return false;
+@@ -7850,6 +7997,9 @@
+ #ifdef _WIN32
+         RecordPickup(index);
+ #endif
++#ifdef _WIN32
++        RecordEnemy(index);
++#endif
+         act->dead = true;
+         StartSound(SND_BIG_PRIZE);
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+@@ -7874,6 +8024,9 @@
+     case SPR_ONION:
+ #ifdef _WIN32
+         RecordPickup(index);
++#endif
++#ifdef _WIN32
++        RecordEnemy(index);
+ #endif
+         act->dead = true;
+         AddScore(200);
+@@ -7904,6 +8057,9 @@
+ #ifdef _WIN32
+         RecordPickup(index);
+ #endif
++#ifdef _WIN32
++        RecordEnemy(index);
++#endif
+         act->dead = true;
+         if (
+             sprite_type == SPR_YEL_FRUIT_VINE || sprite_type == SPR_BANANAS ||
+@@ -7923,6 +8079,9 @@
+ #ifdef _WIN32
+         RecordPickup(index);
+ #endif
++#ifdef _WIN32
++        RecordEnemy(index);
++#endif
+         act->dead = true;
+         AddScore(12800);
+         NewActor(ACT_SCORE_EFFECT_12800, x, y);
+@@ -7949,6 +8108,9 @@
+         if (playerBombs <= 8) {
+ #ifdef _WIN32
+             RecordPickup(index);
++#endif
++#ifdef _WIN32
++            RecordEnemy(index);
+ #endif
+             act->dead = true;
+             playerBombs++;
+@@ -7994,6 +8156,9 @@
+                 nextDrawMode = DRAW_MODE_WHITE;
+                 act->data2--;
+                 if (act->data2 == 0) {
++#ifdef _WIN32
++                    RecordEnemy(index);
++#endif
+                     act->dead = true;
+                     NewPounceDecoration(act->x - 1, act->y + 1);
+                 }
+@@ -8113,6 +8278,9 @@
+ #ifdef _WIN32
+         RecordPickup(index);
+ #endif
++#ifdef _WIN32
++        RecordEnemy(index);
++#endif
+         act->dead = true;
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+         AddScore(3200);
+@@ -8124,6 +8292,9 @@
+     case SPR_RED_CRYSTAL:
+ #ifdef _WIN32
+         RecordPickup(index);
++#endif
++#ifdef _WIN32
++        RecordEnemy(index);
+ #endif
+         act->dead = true;
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+@@ -8139,6 +8310,9 @@
+     case SPR_HEADPHONES:
+ #ifdef _WIN32
+         RecordPickup(index);
++#endif
++#ifdef _WIN32
++        RecordEnemy(index);
+ #endif
+         act->dead = true;
+         NewDecoration(SPR_SPARKLE_SHORT, 4, act->x, act->y, DIR8_NONE, 3);
+@@ -8175,6 +8349,9 @@
+     case SPR_INVINCIBILITY_CUBE:
+ #ifdef _WIN32
+         RecordPickup(index);
++#endif
++#ifdef _WIN32
++        RecordEnemy(index);
+ #endif
+         act->dead = true;
+         NewActor(ACT_INVINCIBILITY_BUBB, playerX - 1, playerY + 1);
+@@ -8305,11 +8482,17 @@
+ 
+     word y_before_tick = act->y;
+     act->tickfunc(index);
++#ifdef _WIN32
++    if (act->sprite == SPR_BOSS && (winLevel || winGame)) RecordEnemy(index);
++#endif
+ 
+     if (
+         IsNearExplosion(act->sprite, act->frame, act->x, act->y) &&
+         CanExplode(act->sprite, act->frame, act->x, act->y)
+     ) {
++#ifdef _WIN32
++        RecordEnemy(index);
++#endif
+         act->dead = true;
+         return;
+     }
+@@ -10795,6 +10978,7 @@
+             StartSound(SND_WIN_LEVEL);
+ #ifdef _WIN32
+             ShowItemResults();
++            ShowEnemyResults();
+ #endif
+             NextLevel();
+             InitializeLevel(levelNum);
+@@ -10807,7 +10991,10 @@
+     PlatformSetMotionInterpolationPaused(1);
+     StopMusic();
+ #ifdef _WIN32
+-    if (winGame) ShowItemResults();
++    if (winGame) {
++        ShowItemResults();
++        ShowEnemyResults();
++    }
+ #endif
+     ShowEnding();
+     PlatformSetMotionInterpolationPaused(0);
+@@ -10893,11 +11080,16 @@
+ #ifdef _WIN32
+         Actor *act = actors + index;
+         byte type = ItemType(act->sprite);
++        byte enemy = EnemyType(act->sprite);
+         if (act->sprite == SPR_BASKET || act->sprite == SPR_BARREL) {
+-            mapContainer[index] = 1;
+-            boxesTotal++;
++            mapContainer[index] = act->sprite == SPR_BARREL ? 2 : 1;
++            if (mapContainer[index] == 2) barrelsTotal++;
++            else boxesTotal++;
+             type = ItemType(ContainerPickupSprite(act->data1));
+-        }
++            if (act->data1 == ACT_CABBAGE_HARDER) enemy = EnemyType(SPR_CABBAGE);
++        }
++        mapEnemy[index] = enemy;
++        if (enemy) enemyTotal[enemy - 1]++;
+         mapPickup[index] = type;
+         if (type) {
+             itemTotal[type - 1]++;
+@@ -10955,7 +11147,12 @@
+     memset(mapContainer, 0, sizeof mapContainer);
+     memset(spawnerPickup, 0, sizeof spawnerPickup);
+     incomingPickup = 0;
+-    boxesTotal = boxesBroken = pickupsTotal = pickupsFound = 0;
++    boxesTotal = boxesBroken = barrelsTotal = barrelsDestroyed = pickupsTotal = pickupsFound = 0;
++    memset(mapEnemy, 0, sizeof mapEnemy);
++    memset(spawnerEnemy, 0, sizeof spawnerEnemy);
++    memset(enemyTotal, 0, sizeof enemyTotal);
++    memset(enemyDefeated, 0, sizeof enemyDefeated);
++    incomingEnemy = 0;
+     memset(itemTotal, 0, sizeof itemTotal);
+     memset(itemFound, 0, sizeof itemFound);
+ #endif

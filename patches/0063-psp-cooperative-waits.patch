@@ -1,0 +1,63 @@
+--- a/game1.c
++++ b/game1.c
+@@ -10039,5 +10039,5 @@
+ 
+     while ((lastScancode & 0x80) == 0)
+-        ;  /* VOID */
++        COSMO_IDLE_WAIT();
+ 
+     return lastScancode & ~0x80;
+@@ -10679,9 +10679,9 @@
+                 StartSound(SND_PAUSE_GAME);
+                 while (isKeyDown[SCANCODE_P])
+-                    ;  /* VOID */
++                    COSMO_IDLE_WAIT();
+                 while (!isKeyDown[SCANCODE_P])
+-                    ;  /* VOID */
++                    COSMO_IDLE_WAIT();
+                 while (isKeyDown[SCANCODE_P])
+-                    ;  /* VOID */
++                    COSMO_IDLE_WAIT();
+             }
+ 
+@@ -10971,5 +10971,5 @@
+     for (;;) {
+         while (gameTickCount < frame_ticks)
+-            ;  /* VOID */
++            COSMO_IDLE_WAIT();
+ 
+         gameTickCount = 0;
+--- a/game2.c
++++ b/game2.c
+@@ -631,5 +631,5 @@
+ 
+     while (gameTickCount < delay)
+-        ;  /* VOID */
++        COSMO_IDLE_WAIT();
+ }
+ 
+@@ -649,4 +649,5 @@
+     do {
+         if (gameTickCount >= delay) break;
++        COSMO_IDLE_WAIT();
+     } while ((inportb(0x0060) & 0x80) != 0);
+ }
+@@ -772,4 +773,5 @@
+     do {
+         scancode = StepWaitSpinner(x, y);
++        COSMO_IDLE_WAIT();
+     } while ((scancode & 0x80) == 0);
+ 
+@@ -777,4 +779,5 @@
+     do {
+         scancode = StepWaitSpinner(x, y);
++        COSMO_IDLE_WAIT();
+     } while ((scancode & 0x80) != 0);
+ 
+@@ -1090,5 +1093,5 @@
+     /* Wait for all keys to be released */
+     while ((lastScancode & 0x80) == 0)
+-        ;  /* VOID */
++        COSMO_IDLE_WAIT();
+ 
+     /* Wait for all joystick buttons to be released */
